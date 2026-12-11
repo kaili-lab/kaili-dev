@@ -207,6 +207,7 @@ describe('T4.2 list view for a language with no published posts', () => {
   it('shows the no-posts sentence, no options, and keeps English untouched', () => {
     expect(writingListView(enOnly, 'zh', {}, taxonomy, label)).toEqual({
       filter: { category: undefined, tag: undefined },
+      total: 0,
       posts: [],
       categories: [],
       tags: [],
@@ -218,8 +219,9 @@ describe('T4.2 list view for a language with no published posts', () => {
     ])
     expect(en.emptyText).toBeUndefined()
     expect(en.categories).toEqual([
-      { slug: 'engineering', label: 'Engineering' },
+      { slug: 'engineering', label: 'Engineering', count: 1 },
     ])
+    expect(en.total).toBe(1)
   })
 
   it('keeps a valid selection visible and names it in the empty sentence', () => {
@@ -230,8 +232,23 @@ describe('T4.2 list view for a language with no published posts', () => {
       taxonomy,
       label,
     )
-    expect(view.categories).toEqual([{ slug: 'engineering', label: '工程' }])
+    // A kept selection with no posts in this language counts 0 (D-194).
+    expect(view.categories).toEqual([
+      { slug: 'engineering', label: '工程', count: 0 },
+    ])
     expect(view.emptyText).toBe('「工程」分类下还没有文章。')
+  })
+
+  it('counts each category over the whole language, not the filtered list', () => {
+    const view = writingListView(
+      enOnly,
+      'en',
+      { tag: 'typescript' },
+      taxonomy,
+      label,
+    )
+    expect(view.categories.map((option) => option.count)).toEqual([1])
+    expect(view.total).toBe(1)
   })
 
   it('ignores filter values that are not in the taxonomy', () => {
@@ -244,5 +261,99 @@ describe('T4.2 list view for a language with no published posts', () => {
     )
     expect(view.filter).toEqual({ category: undefined, tag: 'typescript' })
     expect(view.posts).toHaveLength(1)
+  })
+})
+
+// D-195: `project` lists one project's build log; it follows the same
+// address rules as category and tag.
+describe('D-195 project filter', () => {
+  const withProjects = { ...known, projects: ['kaili-v2', 'say-right'] }
+  it.each([
+    ['?project=kaili-v2', { project: 'kaili-v2' }, undefined],
+    ['?project=nope&tag=typescript', { tag: 'typescript' }, '?tag=typescript'],
+    ['?project=Kaili-V2', { project: 'kaili-v2' }, '?project=kaili-v2'],
+    [
+      '?project=kaili-v2&project=say-right',
+      { project: 'kaili-v2' },
+      '?project=kaili-v2',
+    ],
+    ['?project=', {}, ''],
+  ])('%s', (search, filter, canonicalSearch) => {
+    expect(normalizeWritingSearch(search, withProjects)).toEqual(
+      canonicalSearch === undefined ? { filter } : { filter, canonicalSearch },
+    )
+  })
+  it('without a project list every project value is dropped', () => {
+    expect(normalizeWritingSearch('?project=kaili-v2', known)).toEqual({
+      filter: {},
+      canonicalSearch: '',
+    })
+  })
+
+  const version = (project) => ({
+    title: 't',
+    summary: 's',
+    body: 'b',
+    publishedAt: '2026-01-01',
+    updatedAt: '2026-01-01',
+    category: 'engineering',
+    tags: ['typescript'],
+    ...(project ? { project } : {}),
+  })
+  const posts = [
+    { slug: 'a', zh: version('kaili-v2'), en: version() },
+    { slug: 'b', zh: version(), en: version('kaili-v2') },
+  ]
+  const taxonomy = {
+    categories: [{ slug: 'engineering', zh: '工程', en: 'Engineering' }],
+    tags: [{ slug: 'typescript', zh: 'TypeScript', en: 'TypeScript' }],
+    projects: [{ slug: 'kaili-v2', zh: '个人站', en: 'Site' }],
+  }
+
+  it('filters by the project recorded in this language', () => {
+    const slugs = (language) =>
+      filterWritingPosts(posts, language, { project: 'kaili-v2' }).map(
+        (post) => post.slug,
+      )
+    expect(slugs('zh')).toEqual(['a'])
+    expect(slugs('en')).toEqual(['b'])
+  })
+
+  it('links keep the project condition', () => {
+    expect(
+      writingHref('zh', { category: 'engineering', project: 'kaili-v2' }),
+    ).toBe('/zh/writing?category=engineering&project=kaili-v2')
+  })
+
+  it('the view names the project and its empty sentence', () => {
+    const view = writingListView(
+      posts,
+      'en',
+      { project: 'kaili-v2' },
+      taxonomy,
+      String,
+    )
+    expect(view.project).toEqual({ slug: 'kaili-v2', label: 'Site' })
+    expect(view.posts.map((post) => post.slug)).toEqual(['b'])
+    expect(
+      writingListView(posts, 'en', { project: 'nope' }, taxonomy, String)
+        .project,
+    ).toBeUndefined()
+  })
+
+  it.each([
+    ['zh', undefined, '「个人站」还没有建造日志。'],
+    ['zh', '工程', '「个人站」还没有符合条件的建造日志。'],
+    ['en', undefined, 'No build log for “Site” yet.'],
+    ['en', 'Engineering', 'No matching build log for “Site” yet.'],
+  ])('empty sentence %s / %s', (language, category, sentence) => {
+    expect(
+      emptyListText(
+        language,
+        category,
+        undefined,
+        language === 'zh' ? '个人站' : 'Site',
+      ),
+    ).toBe(sentence)
   })
 })

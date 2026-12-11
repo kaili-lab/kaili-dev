@@ -54,7 +54,7 @@
 | C：已有迁移和数据测试 | [migrations.test.mjs](../../tests/migrations.test.mjs)、[article-data.test.mjs](../../tests/article-data.test.mjs) | Node SQLite 内存库验证升级保留子记录、外键、trigger 和删除边界；迁移列表手写到 `0007`，不能据此保证未来新增迁移自动纳入或 schema 无漂移。 |
 | C：已有公开站生产预览测试 | [playwright.config.ts](../../playwright.config.ts)、[生产边界测试](../../tests/e2e/design-production.spec.ts) | 配置先运行本地 D1 seed，再启动生产预览；已有开发工具不可达、匿名后台重定向、匿名上传拒绝和退出同源校验。生产 `/admin` 已合法开放，不能继续要求整个后台 404。 |
 | C：已有后台流程与真实资源边界用例 | [后台配置](../../playwright.admin.config.ts)、[admin.spec.ts](../../tests/admin-e2e/admin.spec.ts) | 用例包括 D1 回滚、会话失效、图片公开边界、清理与删除失败重试；执行目标仍为开发 Vite。配置旧注释里的假存储描述不能代替当前实现事实。 |
-| C：已有视觉回归入口，基准分发有缺口 | [视觉配置](../../playwright.visual.config.ts)、[.gitignore](../../.gitignore) | 基准位于被忽略的 `docs/notes/`；默认新克隆不能仅靠仓库取得基准，不等于历史本地验收无效。当前配置还先 seed 本地 D1，接 CI 前需隔离测试状态。 |
+| C：已有视觉回归入口，基准分发有缺口（2026-12-11 已按 D-192 移除视觉截图对照测试） | 原 `playwright.visual.config.ts`、[.gitignore](../../.gitignore) | 基准位于被忽略的 `docs/notes/`；默认新克隆不能仅靠仓库取得基准，不等于历史本地验收无效。当前配置还先 seed 本地 D1，接 CI 前需隔离测试状态。 |
 | D：有独立复核流程 | [实施计划](implementation-plan.md) | 项目要求适用验收与独立复核后才标完成；本文不取消现行复核，也不把模型意见当机器证明。 |
 | E：已有 main 部署流水线 | [deploy.yml](../../.github/workflows/deploy.yml) | `main` push / 手动触发 → 冻结锁文件安装 → check → build → 远端 D1 迁移 → deploy。该文件未配置 PR 触发、dry-run、e2e、视觉或报告上传。 |
 | F：已有部分上线验收记录 | [README 当前阶段](README.md)、[实施计划](implementation-plan.md) | 文档记载 D1/OAuth/R2/Cron 已接入，已在 workers.dev 部署；主域名、生产 OAuth 回调和真实内容未切换。本轮不据此宣称持续告警、恢复演练或完整生产闭环已具备。 |

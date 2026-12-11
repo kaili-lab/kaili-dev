@@ -40,6 +40,7 @@ export const articles = sqliteTable(
     slug: text('slug'),
     category: text('category'),
     tagsJson: text('tags_json').notNull().default('[]'),
+    projectId: text('project_id').references(() => siteProjects.id),
     ideaIdsJson: text('idea_ids_json').notNull().default('[]'),
     savedAt: text('saved_at').notNull(),
     lastLanguage: text('last_language'),
@@ -66,6 +67,9 @@ export const articleLanguages = sqliteTable(
     publishedImagesJson: text('published_images_json').notNull().default('[]'),
     publishedCategory: text('published_category'),
     publishedTagsJson: text('published_tags_json').notNull().default('[]'),
+    publishedProjectId: text('published_project_id').references(
+      () => siteProjects.id,
+    ),
     publishedAt: text('published_at'),
     publishedUpdatedAt: text('published_updated_at'),
     withdrawnAt: text('withdrawn_at'),
@@ -73,6 +77,37 @@ export const articleLanguages = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.articleId, table.language] }),
     index('article_languages_language_idx').on(table.language),
+  ],
+)
+
+// D-195: projects and site text are edited in the admin; save is live.
+export const siteProjects = sqliteTable(
+  'site_projects',
+  {
+    id: text('id').primaryKey(),
+    position: integer('position').notNull(),
+    kind: text('kind').notNull(),
+    url: text('url').notNull().default(''),
+    repository: text('repository').notNull().default(''),
+    zhJson: text('zh_json').notNull(),
+    enJson: text('en_json').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    check('site_projects_kind', sql`${table.kind} IN ('software', 'hardware')`),
+  ],
+)
+
+export const siteBlocks = sqliteTable(
+  'site_blocks',
+  {
+    key: text('key').primaryKey(),
+    zhJson: text('zh_json').notNull(),
+    enJson: text('en_json').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    check('site_blocks_key', sql`${table.key} IN ('axioms', 'about')`),
   ],
 )
 

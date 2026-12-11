@@ -25,6 +25,12 @@ export async function checkFontFaces() {
     ) {
       throw new Error('Noto must retain range slices at 400/600/900 only')
     }
+    if (
+      family === 'Noto Sans SC' &&
+      (!['400', '600'].includes(weight) || !block.includes('unicode-range:'))
+    ) {
+      throw new Error('Noto Sans SC must retain range slices at 400/600 only')
+    }
     const path = url.startsWith('@fontsource/')
       ? resolve(root, 'node_modules', url)
       : resolve(root, 'src/styles', url)
@@ -41,6 +47,10 @@ export async function checkFontFaces() {
     ['Source Serif 4', [400], 'italic', 'Writing Ā é'],
     ['Noto Serif SC', [400, 600, 900], 'normal', '思源宋体文章正文龘'],
     ['LXGW WenKai', [400], 'normal', '我自己要练英语'],
+    ['Instrument Serif', [400], 'normal', 'Kai Li Ā é'],
+    ['Space Grotesk', [500, 600, 700], 'normal', 'Kai Li Ā é'],
+    ['JetBrains Mono', [400, 500, 600], 'normal', '0123456789 Ā é'],
+    ['Noto Sans SC', [400, 600], 'normal', '文章作品关于龘'],
   ]
   for (const [family, weights, style, sample] of required) {
     for (const weight of weights) {
@@ -60,6 +70,10 @@ export async function checkFontFaces() {
     'cormorant-garamond-OFL.txt',
     'source-serif-4-OFL.txt',
     'noto-serif-sc-OFL.txt',
+    'instrument-serif-OFL.txt',
+    'space-grotesk-OFL.txt',
+    'jetbrains-mono-OFL.txt',
+    'noto-sans-sc-OFL.txt',
     'OFL-1.1-LXGW-WenKai.txt',
   ]) {
     const license = await readFile(resolve(root, 'public/fonts', file), 'utf8')

@@ -24,38 +24,6 @@
         "note": "第 22 周"
       }
     ],
-    "projects": [
-      {
-        "name": "Say Right",
-        "image": "/images/thumbs/say-right.jpg",
-        "active": true,
-        "status": "在维护",
-        "url": "https://say-right.kaili.dev",
-        "repository": "https://github.com/kaili-lab/say-right",
-        "why": "我自己要练英语：从一句中文想法出发，练出地道的英文表达。",
-        "introduction": "先用中文写下想说的话，再自己试着用英文说，最后对照更自然的说法。错过的表达会按间隔重复排进复习，练的是自己真正想说的句子，而不是课本上的。"
-      },
-      {
-        "name": "Home Task",
-        "image": "/images/thumbs/home-task.jpg",
-        "active": true,
-        "status": "在维护",
-        "url": "https://task.kaili.dev",
-        "repository": "https://github.com/kaili-lab/home-task",
-        "why": "家里人总忘事，说一句话就能建好带时间的任务。",
-        "introduction": "家里人不愿意填表单，所以入口只有一个输入框。一句「周六上午带猫打疫苗」会被拆成日期、时段和提醒；拆不准的交给模型，再让人确认一次。"
-      },
-      {
-        "name": "Vocab Master",
-        "image": "/images/thumbs/vocab-master.jpg",
-        "active": false,
-        "status": "已停更",
-        "url": "https://vocab.kaili.dev",
-        "repository": "https://github.com/kaili-lab/vocab-master",
-        "why": "读英文时只学自己不认识的那几个词。",
-        "introduction": "贴进一段英文，标出自己不认识的词，只把这些词放进复习。核心的排程后来并进了 Say Right，这个项目就停在这里了。"
-      }
-    ],
     "books": [
       {
         "title": "A Philosophy of Software Design",
@@ -141,38 +109,6 @@
         "label": "Practising",
         "text": "Spoken English, twice a week",
         "note": "week 22"
-      }
-    ],
-    "projects": [
-      {
-        "name": "Say Right",
-        "image": "/images/thumbs/say-right.jpg",
-        "active": true,
-        "status": "Maintained",
-        "url": "https://say-right.kaili.dev",
-        "repository": "https://github.com/kaili-lab/say-right",
-        "why": "I needed to practise English: start from a thought in Chinese, end up with natural English.",
-        "introduction": "Write what you want to say in Chinese, try saying it in English yourself, then compare with a more natural version. The phrases you missed come back on a spaced-repetition schedule, so you practise sentences you actually want to say, not textbook ones."
-      },
-      {
-        "name": "Home Task",
-        "image": "/images/thumbs/home-task.jpg",
-        "active": true,
-        "status": "Maintained",
-        "url": "https://task.kaili.dev",
-        "repository": "https://github.com/kaili-lab/home-task",
-        "why": "My family kept forgetting things. Say one sentence, get a task with a time attached.",
-        "introduction": "My family won't fill in forms, so there is only one input box. “Take the cat for her jab on Saturday morning” becomes a date, a time slot and a reminder; whatever the rules can't parse goes to a model, and a person confirms it once."
-      },
-      {
-        "name": "Vocab Master",
-        "image": "/images/thumbs/vocab-master.jpg",
-        "active": false,
-        "status": "Archived",
-        "url": "https://vocab.kaili.dev",
-        "repository": "https://github.com/kaili-lab/vocab-master",
-        "why": "Read in English and learn only the words you don't know yet.",
-        "introduction": "Paste in some English, mark the words you don't know, and only those go into review. The scheduling core later moved into Say Right, so this one stops here."
       }
     ],
     "books": [

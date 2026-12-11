@@ -10,6 +10,8 @@ export type PublishedVersion = {
   /** Category and tags as recorded when this language was published. */
   category: string
   tags: string[]
+  /** D-195: owning project recorded at publish, if any. */
+  project?: string
 }
 
 export type PublicPost = {

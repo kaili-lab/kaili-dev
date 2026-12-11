@@ -1,25 +1,43 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+// D-190: three public themes on <html data-site-theme>; moss is the default.
+const themes = ['moss', 'bauhaus', 'retro'] as const
+type Theme = (typeof themes)[number]
+const themeLabels: Record<'zh' | 'en', Record<Theme, string>> = {
+  zh: { moss: '抹茶陶土', bauhaus: '瑞士包豪斯', retro: '复古像素 OS' },
+  en: { moss: 'Moss & Clay', bauhaus: 'Swiss Bauhaus', retro: 'Retro OS' },
+}
+const backgrounds: Record<Theme, string> = {
+  moss: 'rgb(236, 238, 233)',
+  bauhaus: 'rgb(255, 255, 255)',
+  retro: 'rgb(228, 226, 219)',
+}
+// D-191: each theme has a dark variant, chosen by the shared light / dark /
+// auto preference (D-116) on <html data-theme>.
+const darkBackgrounds: Record<Theme, string> = {
+  moss: 'rgb(20, 26, 22)',
+  bauhaus: 'rgb(10, 10, 10)',
+  retro: 'rgb(21, 22, 27)',
+}
+
+async function pageBackground(page: Page) {
+  return page.evaluate(
+    () => getComputedStyle(document.documentElement).backgroundColor,
+  )
+}
 
 for (const language of ['zh', 'en'] as const) {
-  const labels =
-    language === 'zh'
-      ? {
-          light: '浅',
-          dark: '深',
-          auto: '自动',
-          heading: '永远的学生',
-          title: 'Kai Li · 写作与思考',
-        }
-      : {
-          light: 'Light',
-          dark: 'Dark',
-          auto: 'Auto',
-          heading: 'A perpetual student',
-          title: 'Kai Li · Writing and thinking',
-        }
+  const title =
+    language === 'zh' ? 'Kai Li · 写作与思考' : 'Kai Li · Writing and thinking'
+  const swatch = (page: Page, theme: Theme) =>
+    page.getByRole('button', {
+      name: themeLabels[language][theme],
+      exact: true,
+    })
+
   for (const width of [1440, 820, 390]) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      test(`entry ${language} ${width} ${colorScheme}`, async ({
+    for (const theme of themes) {
+      test(`entry ${language} ${width} ${theme}`, async ({
         page,
       }, testInfo) => {
         const errors: string[] = []
@@ -27,32 +45,34 @@ for (const language of ['zh', 'en'] as const) {
         page.on('console', (message) => {
           if (message.type() === 'error') errors.push(message.text())
         })
+        await page.addInitScript((stored) => {
+          if (stored === 'moss') localStorage.removeItem('kaili_theme')
+          else localStorage.setItem('kaili_theme', stored)
+        }, theme)
         await page.setViewportSize({ width, height: 900 })
-        await page.emulateMedia({ colorScheme })
         const response = await page.goto(`/${language}`)
         expect(response?.status()).toBe(200)
         await expect(page).toHaveURL(new RegExp(`/${language}$`))
-        await expect(page.getByRole('heading', { level: 1 })).toContainText(
-          labels.heading,
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          'Kai Li',
         )
-        await expect(page).toHaveTitle(labels.title)
+        await expect(page).toHaveTitle(title)
         await expect(page.locator('html')).toHaveAttribute(
-          'data-theme',
-          colorScheme,
+          'data-site-theme',
+          theme,
         )
+        expect(await pageBackground(page)).toBe(backgrounds[theme])
         await page.evaluate(() => document.fonts.ready)
         expect(
           await page.evaluate(
             () =>
-              document.documentElement.scrollWidth ===
+              document.documentElement.scrollWidth <=
               document.documentElement.clientWidth,
           ),
         ).toBe(true)
         expect(errors).toEqual([])
         await page.screenshot({
-          path: testInfo.outputPath(
-            `entry-${language}-${width}-${colorScheme}.png`,
-          ),
+          path: testInfo.outputPath(`entry-${language}-${width}-${theme}.png`),
           fullPage: true,
         })
       })
@@ -60,19 +80,43 @@ for (const language of ['zh', 'en'] as const) {
   }
 
   for (const scenario of [
-    { system: 'dark', stored: null, expected: 'dark' },
-    { system: 'light', stored: null, expected: 'light' },
-    { system: 'light', stored: 'dark', expected: 'dark' },
-    { system: 'dark', stored: 'light', expected: 'light' },
+    { theme: null, mode: null, system: 'light', expected: 'moss', dark: false },
+    {
+      theme: 'bauhaus',
+      mode: null,
+      system: 'dark',
+      expected: 'bauhaus',
+      dark: true,
+    },
+    {
+      theme: 'retro',
+      mode: 'dark',
+      system: 'light',
+      expected: 'retro',
+      dark: true,
+    },
+    {
+      theme: 'retro',
+      mode: 'light',
+      system: 'dark',
+      expected: 'retro',
+      dark: false,
+    },
   ] as const) {
-    test(`theme ${language} before hydration: ${scenario.system} / ${scenario.stored}`, async ({
+    const name = `${scenario.theme ?? 'moss'} ${scenario.mode ?? 'auto'} system-${scenario.system}`
+    test(`theme ${language} before hydration: ${name}`, async ({
       page,
     }, testInfo) => {
       await page.emulateMedia({ colorScheme: scenario.system })
-      await page.addInitScript((stored) => {
-        if (stored) localStorage.setItem('kaili-theme', stored)
-        else localStorage.removeItem('kaili-theme')
-      }, scenario.stored)
+      await page.addInitScript(
+        ({ theme, mode }) => {
+          if (theme) localStorage.setItem('kaili_theme', theme)
+          else localStorage.removeItem('kaili_theme')
+          if (mode) localStorage.setItem('kaili-theme', mode)
+          else localStorage.removeItem('kaili-theme')
+        },
+        { theme: scenario.theme, mode: scenario.mode },
+      )
       // Hold every external script: the server HTML must choose the theme by itself.
       await page.route('**/*', (route) =>
         route.request().resourceType() === 'script'
@@ -81,88 +125,145 @@ for (const language of ['zh', 'en'] as const) {
       )
       const response = await page.goto(`/${language}`)
       const html = await response!.text()
-      const bootstrapPosition = html.indexOf('root.dataset.themePreference')
-      expect(bootstrapPosition).toBeGreaterThan(-1)
-      expect(bootstrapPosition).toBeLessThan(html.indexOf('rel="stylesheet"'))
+      for (const marker of ['dataset.siteTheme', 'root.dataset.theme']) {
+        const position = html.indexOf(marker)
+        expect(position, marker).toBeGreaterThan(-1)
+        expect(position, marker).toBeLessThan(html.indexOf('rel="stylesheet"'))
+      }
       await expect(page.locator('html')).toHaveAttribute(
-        'data-theme',
+        'data-site-theme',
         scenario.expected,
       )
-      const colors = await page.evaluate(() => {
-        const style = getComputedStyle(document.documentElement)
-        const probe = document.createElement('span')
-        probe.style.color = 'var(--paper)'
-        document.body.append(probe)
-        const expected = getComputedStyle(probe).color
-        probe.remove()
-        return { background: style.backgroundColor, expected }
-      })
-      expect(colors.background).toBe(colors.expected)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        scenario.dark ? 'dark' : 'light',
+      )
+      expect(await pageBackground(page)).toBe(
+        (scenario.dark ? darkBackgrounds : backgrounds)[scenario.expected],
+      )
       await page.screenshot({
         path: testInfo.outputPath(
-          `before-hydration-${language}-${scenario.system}-${scenario.stored}.png`,
+          `before-hydration-${language}-${name.replaceAll(' ', '-')}.png`,
         ),
       })
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute(
-        'data-theme',
+        'data-site-theme',
         scenario.expected,
       )
       expect(
         await page.evaluate(
           () =>
-            document.documentElement.scrollWidth ===
+            document.documentElement.scrollWidth <=
             document.documentElement.clientWidth,
         ),
       ).toBe(true)
-      expect(
-        await page.evaluate(
-          () => getComputedStyle(document.documentElement).backgroundColor,
-        ),
-      ).toBe(colors.expected)
     })
   }
 
-  test(`manual theme ${language} overrides system and auto clears the preference`, async ({
+  test(`light / dark / auto ${language} persists with every theme`, async ({
     page,
   }) => {
     const errors: string[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text())
     })
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await page.goto(`/${language}`)
-    await page.getByRole('button', { name: labels.light, exact: true }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-    await expect(
-      page.getByRole('button', { name: labels.light, exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(await page.evaluate(() => localStorage.getItem('kaili-theme'))).toBe(
-      'light',
-    )
-    await page.reload()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-    await expect(
-      page.getByRole('button', { name: labels.light, exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: labels.dark, exact: true }).click()
     await page.emulateMedia({ colorScheme: 'light' })
+    const modeButton = (mode: 'light' | 'dark' | 'auto') =>
+      page
+        .getByRole('group', {
+          name: language === 'zh' ? '明暗模式' : 'Colour mode',
+        })
+        .getByRole('button', {
+          name:
+            language === 'zh'
+              ? { light: '浅', dark: '深', auto: '自动' }[mode]
+              : { light: 'Light', dark: 'Dark', auto: 'Auto' }[mode],
+          exact: true,
+        })
+    await page.goto(`/${language}`)
+    await expect(modeButton('auto')).toHaveAttribute('aria-pressed', 'true')
+    await modeButton('dark').click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(modeButton('dark')).toHaveAttribute('aria-pressed', 'true')
+    expect(await page.evaluate(() => localStorage.getItem('kaili-theme'))).toBe(
+      'dark',
+    )
+    for (const theme of themes) {
+      await swatch(page, theme).click()
+      await expect.poll(() => pageBackground(page)).toBe(darkBackgrounds[theme])
+    }
+    await page
+      .getByRole('link', {
+        name: language === 'zh' ? '文章' : 'Writing',
+        exact: true,
+      })
+      .click()
+    await expect(page).toHaveURL(new RegExp(`/${language}/writing$`))
     await page.reload()
-    await expect(
-      page.getByRole('button', { name: labels.dark, exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: labels.auto, exact: true }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(modeButton('dark')).toHaveAttribute('aria-pressed', 'true')
+    await modeButton('light').click()
+    await expect.poll(() => pageBackground(page)).toBe(backgrounds.retro)
+    await modeButton('auto').click()
     expect(
       await page.evaluate(() => localStorage.getItem('kaili-theme')),
     ).toBeNull()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await page.emulateMedia({ colorScheme: 'dark' })
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.reload()
-    await expect(
-      page.getByRole('button', { name: labels.auto, exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    expect(await pageBackground(page)).toBe(darkBackgrounds.retro)
+    expect(errors).toEqual([])
+  })
+
+  test(`manual theme ${language} persists and moss clears the preference`, async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    await page.goto(`/${language}`)
+    await expect(swatch(page, 'moss')).toHaveAttribute('aria-pressed', 'true')
+    await swatch(page, 'bauhaus').click()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-site-theme',
+      'bauhaus',
+    )
+    await expect(swatch(page, 'bauhaus')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await page.evaluate(() => localStorage.getItem('kaili_theme'))).toBe(
+      'bauhaus',
+    )
+    expect(await pageBackground(page)).toBe(backgrounds.bauhaus)
+    await page.reload()
+    await expect(swatch(page, 'bauhaus')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await swatch(page, 'retro').click()
+    await page
+      .getByRole('link', {
+        name: language === 'zh' ? '作品' : 'Projects',
+        exact: true,
+      })
+      .click()
+    await expect(page).toHaveURL(new RegExp(`/${language}/projects$`))
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-site-theme',
+      'retro',
+    )
+    await swatch(page, 'moss').click()
+    expect(
+      await page.evaluate(() => localStorage.getItem('kaili_theme')),
+    ).toBeNull()
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-site-theme',
+      'moss',
+    )
     expect(errors).toEqual([])
   })
 
@@ -176,10 +277,15 @@ for (const language of ['zh', 'en'] as const) {
         },
       })
     })
-    await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto(`/${language}`)
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await page.getByRole('button', { name: labels.light, exact: true }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-site-theme',
+      'moss',
+    )
+    await swatch(page, 'retro').click()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-site-theme',
+      'retro',
+    )
   })
 }

@@ -8,7 +8,7 @@ test('the development catalogue is inaccessible in production', async ({
     headers: { 'Accept-Language': 'zh-CN,zh;q=0.9' },
   })
   expect(entry.status()).toBe(200)
-  expect(await entry.text()).toContain('永远的学生')
+  expect(await entry.text()).toContain('工程信条（可轮换）')
   for (const path of [
     '/_design',
     '/_design?lang=en',

@@ -60,6 +60,7 @@ export function requireWritingListRequest(input: unknown): {
   language: Language
   category?: string
   tag?: string
+  project?: string
 } {
   if (typeof input !== 'object' || input === null) {
     throw new Error('Invalid writing list request')
@@ -68,6 +69,7 @@ export function requireWritingListRequest(input: unknown): {
     language?: unknown
     category?: unknown
     tag?: unknown
+    project?: unknown
   }
   const optional = (field: unknown) => {
     if (field === undefined) return undefined
@@ -78,6 +80,7 @@ export function requireWritingListRequest(input: unknown): {
     language: requireLanguage(value.language),
     category: optional(value.category),
     tag: optional(value.tag),
+    project: optional(value.project),
   }
 }
 

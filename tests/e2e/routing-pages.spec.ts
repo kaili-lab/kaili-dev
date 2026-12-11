@@ -52,7 +52,7 @@ async function expectNoOverflow(page: Page) {
   expect(
     await page.evaluate(
       () =>
-        document.documentElement.scrollWidth ===
+        document.documentElement.scrollWidth <=
         document.documentElement.clientWidth,
     ),
   ).toBe(true)
@@ -66,13 +66,19 @@ async function expectNavigation(page: Page, language: 'zh' | 'en') {
   await expect(navigation).toHaveCount(1)
   await expect(
     navigation.getByRole('link', {
-      name: language === 'zh' ? '写作' : 'Writing',
+      name: language === 'zh' ? '文章' : 'Writing',
       exact: true,
     }),
   ).toHaveCount(1)
   await expect(
     navigation.getByRole('link', {
-      name: language === 'zh' ? '书架' : 'Bookshelf',
+      name: language === 'zh' ? '作品' : 'Projects',
+      exact: true,
+    }),
+  ).toHaveCount(1)
+  await expect(
+    navigation.getByRole('link', {
+      name: language === 'zh' ? '关于' : 'About',
       exact: true,
     }),
   ).toHaveCount(1)
@@ -138,7 +144,7 @@ async function openPage(page: Page, path: string, reload = false) {
   await expect(page).toHaveURL(`${baseURL}${path}`)
 }
 
-async function switchLanguage(page: Page, name: 'EN' | '中', path: string) {
+async function switchLanguage(page: Page, name: 'EN' | '中文', path: string) {
   // D-165: the switch is client-side, so check the target directly as well:
   // it must be a real page (200), reached without a server redirect.
   const response = await page.request.get(path, { maxRedirects: 0 })
@@ -190,13 +196,16 @@ async function expectList(
     const rows = home
       ? page
           .getByRole('region', {
-            name: language === 'zh' ? '最近写的' : 'Recent writing',
+            name:
+              language === 'zh'
+                ? '文章（含读后感与建造日志）'
+                : 'Writing (Essays, Notes & Build Logs)',
           })
           .getByRole('article')
       : page.locator('.site-writing-list').getByRole('article')
     expect(
       await rows
-        .locator('a')
+        .locator('a.site-w-link')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
     ).toEqual(hrefs)
     await expect(rows.getByRole('heading')).toHaveText([...titles])
@@ -247,10 +256,10 @@ async function expectArticle(
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       version.title,
     )
-    await expect(page.locator('.k2-article-summary')).toHaveText(
+    await expect(page.locator('.site-article-summary')).toHaveText(
       version.summary,
     )
-    await expect(page.locator('.prose')).toContainText(version.body)
+    await expect(page.locator('.site-prose')).toContainText(version.body)
     await expectSeo(page, path, alternates)
     await expect(page).toHaveTitle(`${version.title} · Kai Li`)
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -289,7 +298,7 @@ async function expectNotFound(
       page.getByRole('button', { name: 'EN', exact: true }),
     ).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: '中', exact: true }),
+      page.getByRole('button', { name: '中文', exact: true }),
     ).toHaveCount(0)
     const body = (await page.locator('body').textContent()) ?? ''
     for (const forbidden of privateAndDraftText)
@@ -452,7 +461,7 @@ test('R-ARTICLE-04 R-LANG-05 bilingual article switch English to Chinese', async
   request,
 }) => {
   await page.goto('/en/writing/boundary-example')
-  await switchLanguage(page, '中', '/zh/writing/boundary-example')
+  await switchLanguage(page, '中文', '/zh/writing/boundary-example')
   await expect(page).toHaveURL(`${baseURL}/zh/writing/boundary-example`)
   await expectArticle(
     page,
@@ -553,7 +562,7 @@ test('R-ARTICLE-11 R-LANG-06 R-LANG-07 missing Chinese translation notice and re
   request,
 }) => {
   await page.goto('/en/writing/en-only-example')
-  await switchLanguage(page, '中', '/zh/writing')
+  await switchLanguage(page, '中文', '/zh/writing')
   await expectList(
     page,
     request,
@@ -598,7 +607,7 @@ test('R-LANG-02 English home Chinese button writes cookie and keeps SEO', async 
   request,
 }) => {
   await page.goto('/en')
-  await switchLanguage(page, '中', '/zh')
+  await switchLanguage(page, '中文', '/zh')
   await expect(page).toHaveURL(`${baseURL}/zh`)
   await expectList(
     page,
@@ -651,7 +660,7 @@ test('R-LANG-04 filtered English list Chinese switch preserves query and exact l
   await page.goto('/en/writing?category=engineering&tag=typescript')
   await switchLanguage(
     page,
-    '中',
+    '中文',
     '/zh/writing?category=engineering&tag=typescript',
   )
   const path = '/zh/writing?category=engineering&tag=typescript'

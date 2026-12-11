@@ -23,7 +23,13 @@ import { MarkdownField } from '#/components/admin/markdown-editor'
 import { TaxonomyFields } from '#/components/admin/taxonomy-page'
 
 type Content = { title: string; summary: string; body: string }
-type Shared = { slug: string; category: string; tags: string[] }
+type Shared = {
+  slug: string
+  category: string
+  tags: string[]
+  /** D-195: owning project id, '' for none. */
+  project: string
+}
 type Feedback =
   | {
       kind: 'saved' | 'published' | 'withdrawn'
@@ -49,6 +55,7 @@ const errorText: Record<CommitError, string> = {
   'slug-locked': '已发布后 slug 不能修改',
   'category-unknown': '分类不存在，请重新选择',
   'tag-unknown': '标签不存在，请刷新后重新选择',
+  'project-unknown': '作品不存在，请刷新后重新选择',
   'image-unavailable': '正文包含不存在或已删除的上传图片',
   'stale-write': '文章已在其他页面修改；请刷新后合并你的编辑内容',
   'not-found': '文章已被删除，请返回文章列表',
@@ -64,6 +71,7 @@ const errorField: Record<CommitError, string> = {
   'slug-locked': 'slug',
   'category-unknown': 'category',
   'tag-unknown': 'tags',
+  'project-unknown': 'project',
   'image-unavailable': 'body',
   'stale-write': 'form',
   'not-found': 'form',
@@ -81,6 +89,7 @@ const sharedOf = (view: EditorView): Shared => ({
   slug: view.article.slug ?? '',
   category: view.article.category ?? '',
   tags: [...view.article.tags],
+  project: view.article.project ?? '',
 })
 const sameContent = (left: Content, right: Content) =>
   left.title === right.title &&
@@ -89,6 +98,7 @@ const sameContent = (left: Content, right: Content) =>
 const sameShared = (left: Shared, right: Shared) =>
   left.slug === right.slug &&
   left.category === right.category &&
+  left.project === right.project &&
   [...left.tags].sort().join() === [...right.tags].sort().join()
 // A new article's first commit navigates to /admin/posts/<id>, which mounts
 // a fresh editor. Unsaved edits in the other tab ride along here (client only).
@@ -256,6 +266,8 @@ export function ArticleEditor({
           category:
             submitted.shared.category === '' ? null : submitted.shared.category,
           tags: submitted.shared.tags,
+          project:
+            submitted.shared.project === '' ? null : submitted.shared.project,
         },
       }
       const result = await (
@@ -277,7 +289,7 @@ export function ArticleEditor({
         const first = result.errors[0]
         if (
           result.errors.some((error) =>
-            ['category', 'tags', 'slug'].includes(errorField[error]),
+            ['category', 'tags', 'slug', 'project'].includes(errorField[error]),
           )
         )
           setSettingsOpen(true)
@@ -669,6 +681,28 @@ export function ArticleEditor({
               </span>
               {fieldErrors.category ? (
                 <small className="ad-field-error">{fieldErrors.category}</small>
+              ) : null}
+            </label>
+            <label className="ad-field">
+              <span>所属作品</span>
+              <select
+                id="field-project"
+                className="ui-input"
+                value={shared.project}
+                onChange={(event) =>
+                  setShared({ ...shared, project: event.target.value })
+                }
+                aria-invalid={Boolean(fieldErrors.project)}
+              >
+                <option value="">无</option>
+                {view.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.project ? (
+                <small className="ad-field-error">{fieldErrors.project}</small>
               ) : null}
             </label>
             <div

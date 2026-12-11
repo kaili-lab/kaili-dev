@@ -771,6 +771,32 @@
     margin-top: 4px;
   }
 
+  /* D-195: projects and site text forms (design.md §10.8). */
+  .ad-site-form {
+    display: grid;
+    gap: 16px;
+    max-width: 1100px;
+  }
+  .ad-site-form .ad-page-head {
+    margin-bottom: 0;
+  }
+  .ad-site-item {
+    display: grid;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .ad-site-item-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .ad-site-column {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
   @media (max-width: 1100px) {
     .ad-compare.is-on,
     .ad-split {

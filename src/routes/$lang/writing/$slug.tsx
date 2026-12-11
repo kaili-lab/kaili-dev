@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
 import type { Language } from '#/features/routing'
 import { loadPublishedPost } from '#/features/posts.functions'
 import {
-  K2ArticleEnd,
-  K2ArticleHeading,
-  K2ArticleLayout,
-  K2Prose,
-  K2TableOfContents,
-} from '#/components/k2'
+  formatDate,
+  SiteLink,
+  SiteModule,
+  SiteTagChip,
+  urlHost,
+} from '#/components/site'
 import { PublicLayout } from '#/components/public-site'
 
 export const Route = createFileRoute('/$lang/writing/$slug')({
@@ -82,60 +81,90 @@ function ArticlePage() {
     tags,
     previous,
     next,
+    project,
   } = Route.useLoaderData()
-  const [currentId, setCurrentId] = useState<string>()
-  useEffect(() => {
-    const headings = rendered.toc.flatMap((item) => {
-      const element = document.getElementById(item.id)
-      return element ? [element] : []
-    })
-    const mark = () => {
-      let current = headings[0]
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top < 120) current = heading
-      }
-      setCurrentId(current?.id)
-    }
-    const frame = requestAnimationFrame(mark)
-    window.addEventListener('scroll', mark, { passive: true })
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', mark)
-    }
-  }, [rendered.toc])
+  const zh = language === 'zh'
   return (
     <PublicLayout language={language} article={{ slug, alternatePublished }}>
-      <K2ArticleLayout>
-        <K2ArticleHeading
-          title={version.title}
-          summary={version.summary}
-          category={{
-            label: categoryName,
-            href: `/${language}/writing?category=${encodeURIComponent(category)}`,
-          }}
-          date={version.publishedAt}
-          minutes={rendered.minutes}
-          backHref={`/${language}/writing`}
-          language={language}
+      <article className="site-article">
+        <SiteLink className="site-back-link" href={`/${language}/writing`}>
+          ← {zh ? '返回文章列表' : 'Back to Writing'}
+        </SiteLink>
+        <div className="site-article-meta">
+          <SiteLink
+            className="site-badge"
+            href={`/${language}/writing?category=${encodeURIComponent(category)}`}
+          >
+            {categoryName}
+          </SiteLink>
+          <time dateTime={version.publishedAt}>
+            {formatDate(version.publishedAt, 'day')}
+          </time>
+          <span aria-hidden="true">·</span>
+          <span>
+            {rendered.minutes} {zh ? '分钟' : 'min'}
+          </span>
+          {tags.map((tag) => (
+            <SiteTagChip
+              key={tag.slug}
+              label={tag.label}
+              href={`/${language}/writing?tag=${encodeURIComponent(tag.slug)}`}
+            />
+          ))}
+        </div>
+        <h1 className="site-article-title">{version.title}</h1>
+        {version.summary ? (
+          <p className="site-article-summary">{version.summary}</p>
+        ) : null}
+        <div
+          className="site-prose"
+          dangerouslySetInnerHTML={{ __html: rendered.html }}
         />
-        <K2TableOfContents
-          language={language}
-          items={rendered.toc}
-          currentId={currentId}
-        />
-        <K2Prose>
-          <div dangerouslySetInnerHTML={{ __html: rendered.html }} />
-        </K2Prose>
-      </K2ArticleLayout>
-      <K2ArticleEnd
-        language={language}
-        tags={tags.map((tag) => ({
-          label: tag.label,
-          href: `/${language}/writing?tag=${encodeURIComponent(tag.slug)}`,
-        }))}
-        previous={previous}
-        next={next}
-      />
+        {project ? (
+          <SiteModule
+            className="site-article-project"
+            title={zh ? '所属作品' : 'Linked Project'}
+            aside={
+              <span>
+                {project.url
+                  ? urlHost(project.url)
+                  : zh
+                    ? { software: '软件', hardware: '硬件' }[project.kind]
+                    : { software: 'Software', hardware: 'Hardware' }[
+                        project.kind
+                      ]}
+              </span>
+            }
+          >
+            <h3 className="site-proj-name">{project.name}</h3>
+            <p className="site-proj-desc">{project.why}</p>
+            <SiteLink className="site-link-btn" href={`/${language}/projects`}>
+              {zh
+                ? '前往作品页查看全部详情 →'
+                : 'See all details on the projects page →'}
+            </SiteLink>
+          </SiteModule>
+        ) : null}
+        <nav
+          className="site-article-nav"
+          aria-label={zh ? '文章翻页' : 'Article pagination'}
+        >
+          {previous ? (
+            <SiteLink className="site-link-btn" href={previous.href} rel="prev">
+              ← {previous.title}
+            </SiteLink>
+          ) : (
+            <span />
+          )}
+          {next ? (
+            <SiteLink className="site-link-btn" href={next.href} rel="next">
+              {next.title} →
+            </SiteLink>
+          ) : (
+            <span />
+          )}
+        </nav>
+      </article>
     </PublicLayout>
   )
 }

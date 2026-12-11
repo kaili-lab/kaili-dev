@@ -1,7 +1,7 @@
 @import 'tailwindcss' source('./');
 @import './styles/tokens.css';
 @import './styles/k2.css' layer(components);
-@import './styles/site-pages.css' layer(components);
+@import './styles/site.css' layer(components);
 
 * {
   box-sizing: border-box;
@@ -54,8 +54,11 @@ body {
   outline-offset: 2px;
 }
 
-@layer components {
-  .public-site {
-    min-height: 100vh;
-  }
+/* Public site v2 (D-190): unlayered, so it wins over the K2 page base above. */
+html:has(.site),
+body:has(.site) {
+  background-color: var(--bg);
+  background-image: var(--bg-pattern);
+  background-size: 16px 16px;
+  color: var(--text);
 }

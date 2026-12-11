@@ -456,6 +456,57 @@ describe.each(['zh', 'en'])(
       expect(versionState(next, L)).toBe('published')
       expect(versionState(next, O)).toBe('modified')
     })
+    // D-195: the owning project is shared metadata, like the category.
+    it('T51-E13 setting a project on save marks both published languages modified', () => {
+      const before = article('P', 'P')
+      const next = ok('save', before, {
+        content: before[L].draft,
+        project: 'kaili-v2',
+      })
+      expect(next.project).toBe('kaili-v2')
+      expect(next.zh.published.project).toBeUndefined()
+      expect(next.en.published.project).toBeUndefined()
+      expect(states(next)).toBe('M/M')
+    })
+    it('T51-E14 publishing records the project in this language snapshot only', () => {
+      const changed = ok('save', article('P', 'P'), {
+        content: content('public'),
+        project: 'kaili-v2',
+      })
+      const next = ok('publish', changed, {
+        content: content('public'),
+        project: 'kaili-v2',
+      })
+      expect(next[L].published.project).toBe('kaili-v2')
+      expect(next[O].published.project).toBeUndefined()
+      expect(versionState(next, L)).toBe('published')
+      expect(versionState(next, O)).toBe('modified')
+    })
+    it('T51-E15 clearing the project (null or "") removes it and marks a linked snapshot modified', () => {
+      const linked = ok('publish', article('P', 'N'), {
+        content: content('public'),
+        project: 'kaili-v2',
+      })
+      for (const project of [null, '', undefined]) {
+        const next = ok('save', linked, { content: content('public'), project })
+        expect('project' in next).toBe(false)
+        expect(versionState(next, L)).toBe('modified')
+      }
+    })
+    it('T51-E16 rows from before projects existed stay published (no project on either side)', () => {
+      const before = article('P', 'P')
+      expect('project' in before).toBe(false)
+      expect('project' in before[L].published).toBe(false)
+      expect(states(before)).toBe('P/P')
+      const viaNull = {
+        ...before,
+        [L]: {
+          ...before[L],
+          published: { ...before[L].published, project: undefined },
+        },
+      }
+      expect(versionState(viaNull, L)).toBe('published')
+    })
     it('T51-E11 slug may change while nothing is published', () => {
       const before = at(['D', 'D'])
       const next = ok('save', before, { slug: 's1' })

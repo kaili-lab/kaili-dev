@@ -12,6 +12,7 @@ import {
 } from '#/server/data/articles'
 import { putStoredIdea, resetIdeas } from '#/server/data/ideas'
 import { putTaxonomyEntry, resetTaxonomy } from '#/server/data/taxonomy'
+import { resetSite } from '#/server/data/site'
 import { runtimeDatabase, type D1Database } from '#/server/data/db'
 import {
   cleanupUnreferencedMedia,
@@ -283,6 +284,7 @@ export async function resetStores(fixture: string): Promise<boolean> {
     await env.MEDIA?.delete(objectKey)
   await resetIdeas(database)
   await resetTaxonomy(database)
+  await resetSite(database)
   await resetArticles(database, articleFixture)
   if (fixture === 'many') await addMany(database)
   if (fixture === 'ai') await addAiFixture(database)

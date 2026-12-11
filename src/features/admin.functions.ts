@@ -39,6 +39,7 @@ import {
   type StoredArticle,
 } from '#/server/data/articles'
 import { missingMediaObjects } from '#/server/data/media'
+import { listProjects } from '#/server/data/site'
 import {
   deleteStoredIdea,
   getStoredIdea,
@@ -130,6 +131,7 @@ function editRequest(input: unknown): EditRequest {
       slug: optionalText(edit.slug, 'slug'),
       category: optionalText(edit.category, 'category'),
       tags: strings(edit.tags ?? [], 'tags'),
+      project: optionalText(edit.project, 'project'),
     },
   }
 }
@@ -162,10 +164,11 @@ async function editorView(
   ideaIds: string[],
   revision: number,
 ) {
-  const [ideas, categories, tags] = await Promise.all([
+  const [ideas, categories, tags, projects] = await Promise.all([
     listStoredIdeas(database),
     listTaxonomy(database, 'categories'),
     listTaxonomy(database, 'tags'),
+    listProjects(database),
   ])
   const sortedIdeas = sortIdeas(ideas)
   return {
@@ -180,6 +183,10 @@ async function editorView(
     slugLocked: Boolean(article.zh.published || article.en.published),
     categories,
     tags,
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.zh.name,
+    })),
     references: ideaIds
       .map((ideaId) => sortedIdeas.find((idea) => idea.id === ideaId))
       .filter((idea) => idea !== undefined),
@@ -271,6 +278,7 @@ export type CommitError =
   | ValidationError
   | 'category-unknown'
   | 'tag-unknown'
+  | 'project-unknown'
   | 'image-unavailable'
   | 'stale-write'
   | 'not-found'
@@ -288,10 +296,11 @@ async function commit(
   if (request.id && !existing) return { ok: false, errors: ['not-found'] }
   if (existing && request.revision !== existing.revision)
     return { ok: false, errors: ['stale-write'] }
-  const [categories, tags, ideas] = await Promise.all([
+  const [categories, tags, ideas, projects] = await Promise.all([
     listTaxonomy(database, 'categories'),
     listTaxonomy(database, 'tags'),
     listStoredIdeas(database),
+    listProjects(database),
   ])
   const unknown: CommitError[] = []
   const { category } = request.input
@@ -300,6 +309,9 @@ async function commit(
   const tagSlugs = new Set(tags.map((entry) => entry.slug))
   if (request.input.tags.some((tag) => !tagSlugs.has(tag)))
     unknown.push('tag-unknown')
+  const { project } = request.input
+  if (project && !projects.some((entry) => entry.id === project))
+    unknown.push('project-unknown')
   if (
     (await missingMediaObjects(database, request.input.content.images)).length >
     0

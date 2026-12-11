@@ -1,23 +1,36 @@
 import { expect, test } from '@playwright/test'
 
 for (const language of ['zh', 'en'] as const) {
-  test(`${language} home and footer link to personal profiles`, async ({
+  // D-190: the footer keeps GitHub and X; LinkedIn lives on /about.
+  test(`${language} footer and about link to personal profiles`, async ({
     page,
   }) => {
     await page.goto(`/${language}`)
+    const footer = page.locator('.site-footer')
     for (const [label, href] of [
+      ['GitHub', 'https://github.com/kaili-lab'],
       ['X', 'https://x.com/kaili_dev'],
-      ['LinkedIn', 'https://www.linkedin.com/in/kai-li-696024230/'],
     ] as const) {
       await expect(
-        page
-          .locator('.site-social-links')
-          .getByRole('link', { name: label, exact: true }),
+        footer.getByRole('link', { name: label, exact: true }),
       ).toHaveAttribute('href', href)
+    }
+    await expect(footer.getByRole('link')).toHaveText([
+      language === 'zh' ? '书架' : 'Bookshelf',
+      'GitHub',
+      'X',
+    ])
+    await expect(
+      footer.getByRole('button', { name: 'Email', exact: true }),
+    ).toBeVisible()
+    await page.goto(`/${language}/about`)
+    for (const [label, href] of [
+      ['GitHub ↗', 'https://github.com/kaili-lab'],
+      ['LinkedIn ↗', 'https://www.linkedin.com/in/kai-li-696024230/'],
+      ['X ↗', 'https://x.com/kaili_dev'],
+    ] as const) {
       await expect(
-        page
-          .locator('.k2-footer')
-          .getByRole('link', { name: label, exact: true }),
+        page.locator('main').getByRole('link', { name: label, exact: true }),
       ).toHaveAttribute('href', href)
     }
   })

@@ -613,13 +613,13 @@ test('T4.2: a language with no published posts shows the no-posts sentence', asy
     )
     await expect(
       page.locator('.site-writing-filters a[aria-current="page"]'),
-    ).toHaveText(['全部', '全部'])
+    ).toHaveText(['全部 (0)']) // D-194: the count shows even at zero
     await expect(page.getByText('An English-only article')).toHaveCount(0)
     await noOverflow(page)
   }
   await page.goto('/en/writing')
   await expect(
-    page.locator('.site-writing-list').getByRole('heading'),
+    page.locator('.site-writing-list').getByRole('heading', { level: 3 }),
   ).toHaveText(['An English-only article'])
 })
 

@@ -17,6 +17,8 @@ export type PublishedSnapshot = VersionContent & {
   /** Shared metadata as it was when this language was last published. */
   category: string
   tags: string[]
+  /** D-195: the owning project when this language was published, if any. */
+  project?: string
   /** Set when this language is withdrawn; the snapshot remains restorable. */
   withdrawnAt?: string
 }
@@ -30,6 +32,8 @@ export type Article = {
   slug?: string
   category?: string
   tags: string[]
+  /** D-195: owning project (shared metadata, like the category). */
+  project?: string
   zh: LanguageVersion
   en: LanguageVersion
 }
@@ -44,6 +48,8 @@ export type EditInput = {
   slug?: string | null
   category?: string | null
   tags: string[]
+  /** D-195: omitted, null and "" all mean "no project". */
+  project?: string | null
 }
 
 export type ValidationError =
@@ -81,6 +87,10 @@ const sameList = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length &&
   [...left].sort().every((value, index) => value === [...right].sort()[index])
 
+/** Rows written before D-195 have no project; that equals "none". */
+const sameProject = (left?: string | null, right?: string | null) =>
+  (left || undefined) === (right || undefined)
+
 function sameContent(left: VersionContent, right: VersionContent) {
   return (
     left.title === right.title &&
@@ -101,7 +111,8 @@ export function versionState(
   const unchanged =
     (!draft || sameContent(draft, published)) &&
     published.category === article.category &&
-    sameList(published.tags, article.tags)
+    sameList(published.tags, article.tags) &&
+    sameProject(published.project, article.project)
   return unchanged ? 'published' : 'modified'
 }
 
@@ -183,11 +194,14 @@ export function validatePublish(
 }
 
 function withShared(article: Article, input: EditInput): Article {
+  const next: Article = { ...article }
+  delete next.project
   return {
-    ...article,
+    ...next,
     slug: unfilled(input.slug) ? article.slug : input.slug!,
     category: input.category!,
     tags: [...input.tags],
+    ...(input.project ? { project: input.project } : {}),
   }
 }
 
@@ -230,6 +244,7 @@ export function publishArticle(
       updatedAt: context.now,
       category: input.category!,
       tags: [...input.tags],
+      ...(input.project ? { project: input.project } : {}),
     },
   }
   return { ok: true, article: next }

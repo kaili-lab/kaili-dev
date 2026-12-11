@@ -23,6 +23,33 @@ function readBlock(source, selector) {
   )
 }
 
+/** `--name: rgb(r g b / a)` tints of a block, kept apart from the hex colours. */
+function readTints(source, selector) {
+  const match = source.match(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\}`))
+  return Object.fromEntries(
+    [
+      ...(match?.[1] ?? '').matchAll(
+        /--([\w-]+):\s*rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/g,
+      ),
+    ].map(([, name, ...channels]) => [name, channels.map(Number)]),
+  )
+}
+
+/** A translucent tint laid over an opaque background, as one hex colour. */
+function composite([red, green, blue, alpha], base) {
+  return `#${[red, green, blue]
+    .map((channel, index) => {
+      const under = Number.parseInt(
+        base.slice(1 + index * 2, 3 + index * 2),
+        16,
+      )
+      return Math.round(alpha * channel + (1 - alpha) * under)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')}`
+}
+
 function luminance(hex) {
   const channels = [1, 3, 5].map(
     (offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255,
@@ -154,4 +181,103 @@ for (const [
   )
 }
 
-if (missing.length || extra.length || belowThreshold) process.exitCode = 1
+// Public site v2 (D-190): three theme blocks vs design.md §10; their dark
+// blocks (D-191) vs §10.7. Blocks merge in stylesheet order, as the cascade does.
+const siteSection = designSource.split('## 10. 公开站')[1] ?? ''
+if (!siteSection) throw new Error('design.md §10 (public site themes) missing')
+const [lightSection, darkSection = ''] = siteSection.split('### 10.7')
+if (!darkSection) throw new Error('design.md §10.7 (dark mode) missing')
+const siteBlock = (selector) => {
+  const escaped = selector.replace(/[[\]()]/g, '\\$&')
+  return {
+    ...readBlock(tokenSource, escaped),
+    ...readTints(tokenSource, escaped),
+  }
+}
+const moss = siteBlock(':root:has(.site)')
+const bauhaus = siteBlock(":root[data-site-theme='bauhaus']:has(.site)")
+const retro = siteBlock(":root[data-site-theme='retro']:has(.site)")
+const mossDark = siteBlock(":root[data-theme='dark']:has(.site)")
+const siteThemes = {
+  light: {
+    moss,
+    bauhaus: { ...moss, ...bauhaus },
+    retro: { ...moss, ...retro },
+  },
+  dark: {
+    moss: { ...moss, ...mossDark },
+    bauhaus: {
+      ...moss,
+      ...bauhaus,
+      ...mossDark,
+      ...siteBlock(
+        ":root[data-site-theme='bauhaus'][data-theme='dark']:has(.site)",
+      ),
+    },
+    retro: {
+      ...moss,
+      ...retro,
+      ...mossDark,
+      ...siteBlock(
+        ":root[data-site-theme='retro'][data-theme='dark']:has(.site)",
+      ),
+    },
+  },
+}
+let siteBelow = false
+for (const [mode, section, minimumRows] of [
+  ['light', lightSection, 40],
+  ['dark', darkSection, 40],
+]) {
+  const themes = siteThemes[mode]
+  let siteRows = 0
+  for (const [, name, ...cells] of section.matchAll(
+    /^\| `--([\w-]+)` +\| ([^|]+)\| ([^|]+)\| ([^|]+)\|/gm,
+  )) {
+    for (const [index, theme] of ['moss', 'bauhaus', 'retro'].entries()) {
+      const hex = cells[index].match(/#[0-9a-f]{6}/i)?.[0]?.toLowerCase()
+      if (!hex) continue
+      siteRows++
+      if (themes[theme][name] !== hex)
+        throw new Error(`Site palette mismatch: ${mode} ${theme} --${name}`)
+    }
+  }
+  if (siteRows < minimumRows)
+    throw new Error(`design.md §10 ${mode} colour table not found`)
+  console.log(
+    `site ${mode} theme colours checked against design.md §10: ${siteRows}`,
+  )
+  // Small-text pairs; rows marked 待定 are below 4.5 and await a decision.
+  const contrastRows =
+    section
+      .split(/\*\*[^*\n]*对比度/)[1]
+      ?.split('\n')
+      .filter((row) => /^\| `--[\w-]+` \/ `--[\w-]+`/.test(row)) ?? []
+  // A renamed heading once made the light table silently unchecked (D-194).
+  if (contrastRows.length === 0)
+    throw new Error(`design.md §10 ${mode} contrast table not found`)
+  for (const line of contrastRows) {
+    const [, pair, ...cells] = line.split('|').map((cell) => cell.trim())
+    // `--a` / `--tint` 叠在 `--base`: text on a translucent tint over a base.
+    const [foreground, background, base] = [
+      ...pair.matchAll(/--([\w-]+)/g),
+    ].map(([, name]) => name)
+    for (const [index, theme] of ['moss', 'bauhaus', 'retro'].entries()) {
+      if (cells[index] === '—') continue
+      const documented = Number.parseFloat(cells[index])
+      const actual = contrast(
+        themes[theme][foreground],
+        base
+          ? composite(themes[theme][background], themes[theme][base])
+          : themes[theme][background],
+      )
+      if (Math.abs(actual - documented) > 0.05)
+        throw new Error(`Site contrast mismatch: ${mode} ${theme} ${pair}`)
+      if (actual < 4.5 && !cells[index].includes('待定')) siteBelow = true
+      console.log(`  ${mode} ${theme} ${pair}: ${actual.toFixed(2)}`)
+    }
+  }
+}
+
+if (missing.length || extra.length || belowThreshold || siteBelow)
+  process.exitCode = 1

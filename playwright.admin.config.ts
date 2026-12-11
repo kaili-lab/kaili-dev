@@ -8,7 +8,11 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 60_000,
-  use: { baseURL: 'http://127.0.0.1:3200', browserName: 'chromium' },
+  use: {
+    baseURL: 'http://127.0.0.1:3200',
+    browserName: 'chromium',
+    reducedMotion: 'reduce',
+  },
   webServer: {
     command: 'pnpm exec vite dev --port 3200 --host 0.0.0.0 --strictPort',
     url: 'http://127.0.0.1:3200/zh',

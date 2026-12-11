@@ -1,12 +1,22 @@
 import type { Language, PublicPost } from '#/features/posts'
 import { visiblePosts } from '#/features/routing'
 
-export type WritingFilter = { category?: string; tag?: string }
+/** D-195: `project` lists one project's build log (its linked posts). */
+export type WritingFilter = {
+  category?: string
+  tag?: string
+  project?: string
+}
 export type FilterKey = keyof WritingFilter
-export type FilterOption = { slug: string; label: string }
-type Known = { categories: readonly string[]; tags: readonly string[] }
+export type FilterOption = { slug: string; label: string; count?: number }
+type Known = {
+  categories: readonly string[]
+  tags: readonly string[]
+  /** Project ids; project ids are matched exactly like taxonomy slugs. */
+  projects?: readonly string[]
+}
 
-const keys: FilterKey[] = ['category', 'tag']
+const keys: FilterKey[] = ['category', 'tag', 'project']
 
 /**
  * D-132 / D-154: reduce a raw query string to the filter it means, and the
@@ -26,7 +36,12 @@ export function normalizeWritingSearch(
     if (values.length > 1) changed = true
     const value = values[0]!
     const slug = value.toLowerCase()
-    const list = key === 'category' ? known.categories : known.tags
+    const list =
+      key === 'category'
+        ? known.categories
+        : key === 'tag'
+          ? known.tags
+          : (known.projects ?? [])
     if (value !== '' && list.includes(slug)) {
       if (slug !== value) changed = true
       filter[key] = slug
@@ -43,7 +58,7 @@ export function normalizeWritingSearch(
   const written = new Set<FilterKey>()
   for (const segment of raw === '' ? [] : raw.split('&')) {
     const key = decodeKey(segment)
-    if (key === 'category' || key === 'tag') {
+    if (key === 'category' || key === 'tag' || key === 'project') {
       if (written.has(key)) continue
       written.add(key)
       const slug = filter[key]
@@ -78,7 +93,8 @@ export function filterWritingPosts(
       // The language's published snapshot, not the shared editing value
       // (D-155 ⑤).
       (!filter.category || post[language]!.category === filter.category) &&
-      (!filter.tag || post[language]!.tags.includes(filter.tag)),
+      (!filter.tag || post[language]!.tags.includes(filter.tag)) &&
+      (!filter.project || post[language]!.project === filter.project),
   )
 }
 
@@ -102,6 +118,7 @@ export function writingHref(language: Language, filter: WritingFilter): string {
   const query = new URLSearchParams()
   if (filter.category) query.set('category', filter.category)
   if (filter.tag) query.set('tag', filter.tag)
+  if (filter.project) query.set('project', filter.project)
   const search = query.toString()
   return `/${language}/writing${search ? `?${search}` : ''}`
 }
@@ -111,7 +128,15 @@ export function emptyListText(
   language: Language,
   category?: string,
   tag?: string,
+  project?: string,
 ): string {
+  // D-195: a project's list is its build log.
+  if (project) {
+    const narrowed = Boolean(category || tag)
+    return language === 'zh'
+      ? `「${project}」还没有${narrowed ? '符合条件的' : ''}建造日志。`
+      : `No ${narrowed ? 'matching ' : ''}build log for “${project}” yet.`
+  }
   if (language === 'zh') {
     if (category && tag)
       return `「${category}」分类下没有带「${tag}」标签的文章。`
@@ -137,7 +162,12 @@ export function writingListView(
   posts: PublicPost[],
   language: Language,
   filter: WritingFilter,
-  taxonomy: { categories: readonly Entry[]; tags: readonly Entry[] },
+  taxonomy: {
+    categories: readonly Entry[]
+    tags: readonly Entry[]
+    /** D-195: projects as entries (slug = project id). */
+    projects?: readonly Entry[]
+  },
   label: (slug: string) => string,
 ) {
   const known = (list: readonly Entry[], value?: string) =>
@@ -145,6 +175,7 @@ export function writingListView(
   const applied = {
     category: known(taxonomy.categories, filter.category),
     tag: known(taxonomy.tags, filter.tag),
+    project: known(taxonomy.projects ?? [], filter.project),
   }
   const published = visiblePosts(posts, language)
   const categories = filterOptions(
@@ -159,6 +190,15 @@ export function writingListView(
     language,
     applied.tag,
   )
+  // D-194: each category button shows how many posts this language has in
+  // it, whatever the other filters are (as in the prototype).
+  const perCategory = new Map<string, number>()
+  for (const post of published) {
+    const slug = post[language]!.category
+    perCategory.set(slug, (perCategory.get(slug) ?? 0) + 1)
+  }
+  for (const option of categories)
+    option.count = perCategory.get(option.slug) ?? 0
   const shown = filterWritingPosts(posts, language, applied).map((post) => ({
     slug: post.slug,
     categoryName: label(post[language]!.category),
@@ -166,11 +206,18 @@ export function writingListView(
   }))
   const name = (options: FilterOption[], slug?: string) =>
     options.find((option) => option.slug === slug)?.label
+  const project = taxonomy.projects?.find(
+    (entry) => entry.slug === applied.project,
+  )
   return {
     filter: applied,
+    total: published.length,
     posts: shown,
     categories,
     tags,
+    project: project
+      ? { slug: project.slug, label: project[language] }
+      : undefined,
     emptyText:
       shown.length > 0
         ? undefined
@@ -178,6 +225,44 @@ export function writingListView(
             language,
             name(categories, applied.category),
             name(tags, applied.tag),
+            project?.[language],
           ),
   }
+}
+
+/**
+ * D-190: free-text search over the loaded list (title, summary, tag slugs
+ * and labels), case-insensitive. A leading `#` matches tags only.
+ */
+export function searchWritingPosts<
+  T extends { version: { title: string; summary: string; tags: string[] } },
+>(posts: T[], query: string, tagLabel: (slug: string) => string): T[] {
+  const text = query.trim().toLowerCase()
+  if (!text) return posts
+  const tagOnly = text.startsWith('#')
+  const needle = tagOnly ? text.slice(1) : text
+  if (!needle) return posts
+  return posts.filter(({ version }) => {
+    const tags = version.tags.flatMap((slug) => [slug, tagLabel(slug)])
+    if (tags.some((tag) => tag.toLowerCase().includes(needle))) return true
+    return (
+      !tagOnly &&
+      (version.title.toLowerCase().includes(needle) ||
+        version.summary.toLowerCase().includes(needle))
+    )
+  })
+}
+
+/** Newest-first posts grouped by the year of their publish date. */
+export function groupByYear<T extends { version: { publishedAt: string } }>(
+  posts: T[],
+): Array<{ year: string; posts: T[] }> {
+  const groups: Array<{ year: string; posts: T[] }> = []
+  for (const post of posts) {
+    const year = post.version.publishedAt.slice(0, 4)
+    const last = groups.at(-1)
+    if (last?.year === year) last.posts.push(post)
+    else groups.push({ year, posts: [post] })
+  }
+  return groups
 }

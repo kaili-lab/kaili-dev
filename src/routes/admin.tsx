@@ -51,9 +51,13 @@ function AdminLayout() {
     ? 'ideas'
     : pathname.startsWith('/admin/taxonomy')
       ? 'taxonomy'
-      : pathname.startsWith('/admin/ai')
-        ? 'ai'
-        : 'posts'
+      : pathname.startsWith('/admin/projects')
+        ? 'projects'
+        : pathname.startsWith('/admin/site')
+          ? 'site'
+          : pathname.startsWith('/admin/ai')
+            ? 'ai'
+            : 'posts'
   return (
     <AdminShell user={user} section={section}>
       <Outlet />

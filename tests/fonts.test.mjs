@@ -11,7 +11,7 @@ import { checkFontFaces } from '../scripts/check-fonts-lib.mjs'
 
 describe('D-131 self-hosted fonts', () => {
   it('ships only the required local faces and real cmap coverage', async () => {
-    expect((await checkFontFaces()).faces).toBe(14)
+    expect((await checkFontFaces()).faces).toBe(23)
   })
 
   it('keeps the binary subset synchronized with the repository voice copy', async () => {

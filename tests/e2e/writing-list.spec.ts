@@ -11,7 +11,7 @@ async function noOverflow(page: Page) {
   expect(
     await page.evaluate(
       () =>
-        document.documentElement.scrollWidth ===
+        document.documentElement.scrollWidth <=
         document.documentElement.clientWidth,
     ),
   ).toBe(true)
@@ -53,15 +53,38 @@ async function clientDocumentState(page: Page) {
       marker: state.__kailiClientMarker,
       sameFontLink:
         state.__kailiFontLink === document.getElementById('k2-fonts'),
-      brand: rect('.k2-brand'),
+      brand: rect('.site-brand'),
       filters: rect('.site-writing-filters'),
     }
   })
 }
 
-// Auto-retrying locator: the list updates after each navigation.
+// Auto-retrying locator: the list updates after each navigation. Level 3
+// skips the year headings (D-190).
 function listTitles(page: Page) {
-  return page.locator('.site-writing-list').getByRole('heading')
+  return page.locator('.site-writing-list').getByRole('heading', { level: 3 })
+}
+
+// D-190: filters are buttons and #tag chips; article rows repeat the chips,
+// so filter clicks are scoped to the filter area.
+function filterLink(page: Page, name: string) {
+  return page
+    .locator('.site-writing-filters')
+    .getByRole('link', { name, exact: true })
+}
+
+/**
+ * Current filter buttons by accessible name: the category counts (D-194)
+ * are aria-hidden, so `全部 (2)` is named `全部`.
+ */
+function currentFilters(page: Page) {
+  return page
+    .locator('.site-writing-filters a[aria-current="page"]')
+    .evaluateAll((links) =>
+      links.map((link) =>
+        (link as HTMLElement).innerText.replace(/\s*\(\d+\)$/, '').trim(),
+      ),
+    )
 }
 
 test.describe('T4.2 writing list', () => {
@@ -73,9 +96,7 @@ test.describe('T4.2 writing list', () => {
       '把边界写清楚',
       '只有中文的文章',
     ])
-    await expect(
-      page.locator('.site-writing-filters a[aria-current="page"]'),
-    ).toHaveText(['全部', '全部'])
+    await expect.poll(() => currentFilters(page)).toEqual(['全部'])
     await expect(page.getByRole('status')).toHaveCount(0)
     await noOverflow(page)
     await page.screenshot({ path: `${shots}/default.png`, fullPage: true })
@@ -89,15 +110,15 @@ test.describe('T4.2 writing list', () => {
 
   test('filter links set, combine and clear conditions', async ({ page }) => {
     await page.goto('/zh/writing')
-    await page.getByRole('link', { name: '工程', exact: true }).click()
+    await filterLink(page, '工程').click()
     await expect(page).toHaveURL(/\/zh\/writing\?category=engineering$/)
-    await page.getByRole('link', { name: 'TypeScript', exact: true }).click()
+    await filterLink(page, '#TypeScript').click()
     await expect(page).toHaveURL(
       /\/zh\/writing\?category=engineering&tag=typescript$/,
     )
-    await expect(
-      page.locator('.site-writing-filters a[aria-current="page"]'),
-    ).toHaveText(['工程', 'TypeScript'])
+    await expect
+      .poll(() => currentFilters(page))
+      .toEqual(['工程', '#TypeScript'])
     await expect(listTitles(page)).toHaveText([
       '把边界写清楚',
       '只有中文的文章',
@@ -106,8 +127,7 @@ test.describe('T4.2 writing list', () => {
     await page.screenshot({ path: `${shots}/filtered.png`, fullPage: true })
     // "All" in the category row drops only the category.
     await page
-      .locator('.site-writing-filter')
-      .first()
+      .getByRole('group', { name: '分类' })
       .getByRole('link', { name: '全部' })
       .click()
     await expect(page).toHaveURL(/\/zh\/writing\?tag=typescript$/)
@@ -115,9 +135,9 @@ test.describe('T4.2 writing list', () => {
       '把边界写清楚',
       '只有中文的文章',
     ])
-    await expect(
-      page.locator('.site-writing-filters a[aria-current="page"]'),
-    ).toHaveText(['全部', 'TypeScript'])
+    await expect
+      .poll(() => currentFilters(page))
+      .toEqual(['全部', '#TypeScript'])
   })
 
   test('filter, navigation and article links stay in the same document', async ({
@@ -127,7 +147,7 @@ test.describe('T4.2 writing list', () => {
     await markClientDocument(page)
     const before = await clientDocumentState(page)
 
-    await page.getByRole('link', { name: '工程', exact: true }).click()
+    await filterLink(page, '工程').click()
     await expect(page).toHaveURL(/\/zh\/writing\?category=engineering$/)
     await expect(listTitles(page)).toHaveText([
       '把边界写清楚',
@@ -136,24 +156,24 @@ test.describe('T4.2 writing list', () => {
     expect(await clientDocumentState(page)).toEqual(before)
 
     // Links follow the address within a frame; wait for that, then click.
-    await expect(
-      page.getByRole('link', { name: 'TypeScript', exact: true }),
-    ).toHaveAttribute('href', '/zh/writing?category=engineering&tag=typescript')
-    await page.getByRole('link', { name: 'TypeScript', exact: true }).click()
+    await expect(filterLink(page, '#TypeScript')).toHaveAttribute(
+      'href',
+      '/zh/writing?category=engineering&tag=typescript',
+    )
+    await filterLink(page, '#TypeScript').click()
     await expect(page).toHaveURL(
       /\/zh\/writing\?category=engineering&tag=typescript$/,
     )
     expect(await clientDocumentState(page)).toEqual(before)
 
     await page
-      .locator('.site-writing-filter')
-      .first()
+      .getByRole('group', { name: '分类' })
       .getByRole('link', { name: '全部' })
       .click()
     await expect(page).toHaveURL(/\/zh\/writing\?tag=typescript$/)
     expect(await clientDocumentState(page)).toEqual(before)
 
-    await page.locator('.k2-post').first().getByRole('link').click()
+    await page.locator('.site-w-link').first().click()
     await expect(page).toHaveURL(/\/zh\/writing\/boundary-example$/)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       '把边界写清楚',
@@ -181,23 +201,23 @@ test.describe('T4.2 writing list', () => {
         await route.continue()
       },
     )
-    await page.getByRole('link', { name: '工程', exact: true }).click()
+    await filterLink(page, '工程').click()
     await expect(page).toHaveURL(/category=engineering/)
     // The mark and the other links follow the address at once, well before
     // the held list request (1.5s) returns.
-    await expect(
-      page.getByRole('link', { name: '工程', exact: true }),
-    ).toHaveAttribute('aria-current', 'page', { timeout: 1000 })
-    await expect(
-      page.getByRole('link', { name: 'TypeScript', exact: true }),
-    ).toHaveAttribute(
+    await expect(filterLink(page, '工程')).toHaveAttribute(
+      'aria-current',
+      'page',
+      { timeout: 1000 },
+    )
+    await expect(filterLink(page, '#TypeScript')).toHaveAttribute(
       'href',
       '/zh/writing?category=engineering&tag=typescript',
       {
         timeout: 1000,
       },
     )
-    await page.getByRole('link', { name: 'TypeScript', exact: true }).click()
+    await filterLink(page, '#TypeScript').click()
     await expect(page).toHaveURL(
       /\/zh\/writing\?category=engineering&tag=typescript$/,
     )
@@ -216,14 +236,15 @@ test.describe('T4.2 writing list', () => {
       await page.goto('/zh')
       const navigation = page.getByRole('navigation', { name: '主导航' })
       await expect(
-        navigation.getByRole('link', { name: '写作' }),
+        navigation.getByRole('link', { name: '文章' }),
       ).toHaveAttribute('href', '/zh/writing')
-      await navigation.getByRole('link', { name: '写作' }).click()
+      await navigation.getByRole('link', { name: '文章' }).click()
       await expect(page).toHaveURL(/\/zh\/writing$/)
-      await expect(
-        page.getByRole('link', { name: '工程', exact: true }),
-      ).toHaveAttribute('href', '/zh/writing?category=engineering')
-      await page.getByRole('link', { name: '工程', exact: true }).click()
+      await expect(filterLink(page, '工程')).toHaveAttribute(
+        'href',
+        '/zh/writing?category=engineering',
+      )
+      await filterLink(page, '工程').click()
       await expect(page).toHaveURL(/\/zh\/writing\?category=engineering$/)
     } finally {
       await context.close()
@@ -264,9 +285,9 @@ test.describe('T4.2 writing list', () => {
         '只有中文的文章',
       ])
       await expect(page.locator('.site-writing-empty')).toHaveCount(0)
-      await expect(
-        page.locator('.site-writing-filters a[aria-current="page"]'),
-      ).toHaveText([category, tag])
+      await expect
+        .poll(() => currentFilters(page))
+        .toEqual(tag === '全部' ? [category] : [category, `#${tag}`])
       await noOverflow(page)
     })
   }
@@ -304,9 +325,7 @@ test.describe('T4.2 writing list', () => {
     await expect(page.locator('.site-writing-empty p')).toHaveText(
       'No articles in “AI” yet.',
     )
-    await expect(
-      page.locator('.site-writing-filters a[aria-current="page"]'),
-    ).toHaveText(['AI', 'All'])
+    await expect.poll(() => currentFilters(page)).toEqual(['AI'])
     await expect(page.locator('.site-writing-empty a')).toHaveAttribute(
       'href',
       '/en/writing',
@@ -331,12 +350,12 @@ test.describe('T4.2 writing list', () => {
     await expect(page).toHaveURL(/\/en\/writing\/boundary-example$/)
 
     await page.goto('/en/writing/en-only-example')
-    await page.getByRole('link', { name: '中', exact: true }).click()
+    await page.getByRole('link', { name: '中文', exact: true }).click()
     await expect(page).toHaveURL(/\/zh\/writing$/)
     await expect(page.getByRole('status')).toHaveText('这篇文章暂无中文版')
-    // design.md §9: notice sits between the heading rule and the filters.
+    // design.md §10: notice sits between the page heading and the filters.
     const order = await page.evaluate(() => {
-      const heading = document.querySelector('.k2-page-heading')!
+      const heading = document.querySelector('.site-page-head')!
       const notice = document.querySelector('[role="status"]')!
       const filters = document.querySelector('.site-writing-filters')!
       return [
@@ -352,7 +371,7 @@ test.describe('T4.2 writing list', () => {
 
     // The next move inside the list (client-side, D-165): gone, and it does
     // not come back on returning to the same address.
-    await page.getByRole('link', { name: '工程', exact: true }).click()
+    await filterLink(page, '工程').click()
     await expect(page).toHaveURL(/category=engineering/)
     await expect(page.getByRole('status')).toHaveCount(0)
     await page.goBack()
@@ -391,8 +410,8 @@ test.describe('T4.2 writing list', () => {
   }) => {
     for (const language of ['zh', 'en']) {
       await page.goto(`/${language}/writing/boundary-example`)
-      const tag = page.locator('.k2-tags a')
-      await expect(tag).toHaveText(['TypeScript'])
+      const tag = page.locator('.site-article-meta .site-tag-chip')
+      await expect(tag).toHaveText(['#TypeScript'])
       await expect(tag).toHaveAttribute(
         'href',
         `/${language}/writing?tag=typescript`,

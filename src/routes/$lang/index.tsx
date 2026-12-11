@@ -1,19 +1,17 @@
+import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import type { Language, PublicPost } from '#/features/routing'
+import type { Language } from '#/features/routing'
 
 import { loadPublishedPosts } from '#/features/posts.functions'
-import { PublicLayout, PublicSocialLinks } from '#/components/public-site'
+import { PublicLayout } from '#/components/public-site'
 import {
-  K2ArticleItem,
-  K2BookItem,
-  K2FeatureArticle,
-  K2Hero,
-  K2NowPanel,
-  K2ProjectItem,
-  K2Quote,
-  K2SectionTitle,
-} from '#/components/k2'
-import { homeAllLink, homeBooks } from '#/features/site-content'
+  SiteArticleRow,
+  SiteLink,
+  SiteModule,
+  SiteProjectCard,
+} from '#/components/site'
+import { SiteShelf } from '#/components/site-shelf'
+import { HOME_LIMITS, shelfYears } from '#/features/site-content'
 import { loadSiteContent } from '#/features/site-content.functions'
 
 export const Route = createFileRoute('/$lang/')({
@@ -50,153 +48,168 @@ export const Route = createFileRoute('/$lang/')({
   component: LanguageHome,
 })
 
+const text = {
+  zh: {
+    axioms: '工程信条（可轮换）',
+    nextAxiom: '换一条',
+    writing: '文章（含读后感与建造日志）',
+    projects: '个人作品 · 软硬件与建造日志',
+    books: '书架',
+    shownPosts: (shown: number, total: number) =>
+      `首页精选 ${shown} / 共 ${total} 篇`,
+    allPosts: (total: number) => `全部文章 (${total}) →`,
+    shownProjects: (shown: number, total: number) =>
+      `精选 ${shown} / 共 ${total} 个`,
+    allProjects: (total: number) => `全部作品 (${total}) →`,
+    allBooks: (total: number) => `完整书架 (${total}) →`,
+    noPosts: '还没有已发布的文章。',
+    software: '软件',
+    hardware: '硬件',
+  },
+  en: {
+    axioms: 'Engineering Axiom (Rotating)',
+    nextAxiom: 'Next axiom',
+    writing: 'Writing (Essays, Notes & Build Logs)',
+    projects: 'Projects · Software, Hardware & Logs',
+    books: 'Bookshelf',
+    shownPosts: (shown: number, total: number) =>
+      `Showing ${shown} of ${total}`,
+    allPosts: (total: number) => `All writing (${total}) →`,
+    shownProjects: (shown: number, total: number) =>
+      `Featured ${shown} of ${total}`,
+    allProjects: (total: number) => `All projects (${total}) →`,
+    allBooks: (total: number) => `Full bookshelf (${total}) →`,
+    noPosts: 'No articles published yet.',
+    software: 'Software',
+    hardware: 'Hardware',
+  },
+}
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
 function LanguageHome() {
   const { lang } = Route.useParams()
   const language = lang as Language
+  const t = text[language]
   const { posts, content } = Route.useLoaderData()
-  const featured = posts[0]
-  const version = featured?.[language]
-  const books = homeBooks(content.books)
+  const [axiomIndex, setAxiomIndex] = useState(0)
+  const axioms = content.axioms
+  const axiom = axioms.length ? axioms[axiomIndex % axioms.length] : undefined
+  const visiblePosts = posts.slice(0, HOME_LIMITS.articles)
+  const visibleProjects = content.projects.slice(0, HOME_LIMITS.projects)
+  const years = shelfYears(content.books)
+
   return (
     <PublicLayout language={language}>
-      <K2Hero
-        lines={
-          language === 'zh'
-            ? [
-                '永远的学生，',
-                <>
-                  与 AI 一起<em>进化</em>。
-                </>,
-              ]
-            : [
-                'A perpetual student, ',
-                <>
-                  <em>evolving</em> with AI.
-                </>,
-              ]
-        }
-        introduction={
-          <>
-            <p>
-              <span className="name">Kai Li</span>
-              {content.introduction}
-            </p>
-            <PublicSocialLinks language={language} />
-          </>
-        }
-      >
-        <K2NowPanel
-          title={language === 'zh' ? '此刻' : 'Now'}
-          updated={content.nowUpdated}
-          rows={content.rows}
-          emptyMessage={
-            language === 'zh' ? '暂时没有更新。' : 'No updates yet.'
-          }
-        />
-      </K2Hero>
-      <div className="site-home-lower">
-        <section aria-label={language === 'zh' ? '最近写的' : 'Recent writing'}>
-          <K2SectionTitle
-            allLink={{
-              label: language === 'zh' ? '全部文章 →' : 'All posts →',
-              href: `/${language}/writing`,
-            }}
+      <h1 className="site-sr-only">Kai Li</h1>
+      <div className="site-stack">
+        {axiom ? (
+          <SiteModule
+            variant="plain"
+            title={t.axioms}
+            aside={
+              axioms.length > 1 ? (
+                <button
+                  type="button"
+                  className="site-small-btn"
+                  aria-label={t.nextAxiom}
+                  onClick={() => setAxiomIndex((index) => index + 1)}
+                >
+                  {pad((axiomIndex % axioms.length) + 1)}/{pad(axioms.length)} ↻
+                </button>
+              ) : null
+            }
           >
-            {language === 'zh' ? '最近写的' : 'Recent writing'}
-          </K2SectionTitle>
-          {featured && version && (
-            <K2FeatureArticle
-              title={version.title}
-              summary={version.summary}
-              category={featured.categoryName}
-              date={version.publishedAt}
-              href={`/${language}/writing/${featured.slug}`}
-              language={language}
-            />
-          )}
-          <PostList language={language} posts={posts.slice(1)} />
-        </section>
-        <aside className="site-home-side">
-          <section
-            aria-label={language === 'zh' ? '做过的小东西' : "Things I've made"}
+            <p className="site-axiom-q">“{axiom.text}”</p>
+            <p className="site-axiom-note">{axiom.note}</p>
+          </SiteModule>
+        ) : null}
+
+        <div className="site-l1">
+          <SiteModule
+            title={t.writing}
+            aside={<span>{pad(visiblePosts.length)}</span>}
+            foot={
+              <>
+                <span>{t.shownPosts(visiblePosts.length, posts.length)}</span>
+                <SiteLink
+                  className="site-link-btn"
+                  href={`/${language}/writing`}
+                >
+                  {t.allPosts(posts.length)}
+                </SiteLink>
+              </>
+            }
           >
-            <K2SectionTitle
-              allLink={homeAllLink(
-                content.projects.length,
-                language,
-                'projects',
-              )}
-            >
-              {language === 'zh' ? '做过的小东西' : "Things I've made"}
-            </K2SectionTitle>
-            <ul className="k2-projects">
-              {content.projects.slice(0, 3).map((project) => (
-                <K2ProjectItem
-                  key={project.name}
-                  mode="home"
-                  name={project.name}
-                  why={project.why}
-                  url={project.url}
-                  image={{
-                    src: project.image,
-                    alt:
-                      language === 'zh'
-                        ? `${project.name} 的首页截图`
-                        : `${project.name} home page`,
-                  }}
+            {visiblePosts.length ? (
+              visiblePosts.map((post) => {
+                const version = post[language]
+                if (!version) return null
+                return (
+                  <SiteArticleRow
+                    key={post.slug}
+                    title={version.title}
+                    summary={version.summary}
+                    category={post.categoryName}
+                    date={version.publishedAt}
+                    href={`/${language}/writing/${post.slug}`}
+                  />
+                )
+              })
+            ) : (
+              <p className="site-empty">{t.noPosts}</p>
+            )}
+          </SiteModule>
+
+          <SiteModule
+            variant="inv"
+            title={t.projects}
+            aside={<span>{pad(visibleProjects.length)}</span>}
+            foot={
+              <>
+                <span>
+                  {t.shownProjects(
+                    visibleProjects.length,
+                    content.projects.length,
+                  )}
+                </span>
+                <SiteLink
+                  className="site-link-btn"
+                  href={`/${language}/projects`}
+                >
+                  {t.allProjects(content.projects.length)}
+                </SiteLink>
+              </>
+            }
+          >
+            <div className="site-proj-list">
+              {visibleProjects.map((project) => (
+                <SiteProjectCard
+                  key={project.id}
+                  project={project}
+                  language={language}
                 />
               ))}
-            </ul>
-          </section>
-          <section aria-label={language === 'zh' ? '书架' : 'Bookshelf'}>
-            <K2SectionTitle
-              allLink={homeAllLink(content.books.length, language, 'bookshelf')}
-            >
-              {language === 'zh' ? '书架' : 'Bookshelf'}
-            </K2SectionTitle>
-            <ul className="k2-books">
-              {books.map((book) => (
-                <K2BookItem
-                  key={book.title}
-                  mode="home"
-                  title={book.title}
-                  author={book.author}
-                  status={book.status}
-                  active={book.reading}
-                />
-              ))}
-            </ul>
-          </section>
-          <K2Quote source={content.quote.source}>{content.quote.text}</K2Quote>
-        </aside>
+            </div>
+          </SiteModule>
+        </div>
+
+        {content.books.length ? (
+          <SiteModule
+            title={years ? `${t.books} · ${years}` : t.books}
+            aside={
+              <SiteLink
+                className="site-link-btn"
+                href={`/${language}/bookshelf`}
+              >
+                {t.allBooks(content.books.length)}
+              </SiteLink>
+            }
+          >
+            <SiteShelf books={content.books} language={language} />
+          </SiteModule>
+        ) : null}
       </div>
     </PublicLayout>
-  )
-}
-
-function PostList({
-  language,
-  posts,
-}: {
-  language: Language
-  posts: (PublicPost & { categoryName: string })[]
-}) {
-  return (
-    <div>
-      {posts.map((post) => {
-        const version = post[language]
-        if (!version) return null
-        return (
-          <K2ArticleItem
-            key={post.slug}
-            title={version.title}
-            summary={version.summary}
-            category={post.categoryName}
-            date={version.publishedAt}
-            href={`/${language}/writing/${post.slug}`}
-          />
-        )
-      })}
-    </div>
   )
 }

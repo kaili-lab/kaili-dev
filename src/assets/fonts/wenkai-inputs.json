@@ -1,15 +1,8 @@
 {
-  "description": "Chinese WenKai voice copy comes from migrated application content and the development component catalogue. Article bodies use unicode-range fonts, not this static subset. HTML reference drafts and the canceled About draft are excluded.",
+  "description": "Chinese WenKai voice copy comes from migrated application content and the development component catalogue. Article bodies use unicode-range fonts, not this static subset. HTML reference drafts and the canceled About draft are excluded. Projects moved to the admin-edited D1 tables (D-195) and the public site no longer sets them in WenKai, so they are not inputs.",
   "json": ["src/components/design-voice.json"],
   "data": {
     "path": "src/server/data/site-content.json",
-    "fields": [
-      "introduction",
-      "rows[].text",
-      "projects[].why",
-      "projects[].introduction",
-      "books[].note",
-      "quote.text"
-    ]
+    "fields": ["introduction", "rows[].text", "books[].note", "quote.text"]
   }
 }

@@ -86,7 +86,9 @@ async function expectSeo(
     exact: true,
   })
   await expect(navigation.getByRole('link')).toHaveText(
-    language === 'zh' ? ['写作', '书架'] : ['Writing', 'Bookshelf'],
+    language === 'zh'
+      ? ['文章', '作品', '关于']
+      : ['Writing', 'Projects', 'About'],
   )
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -121,7 +123,10 @@ async function expectRootPage(page: Page, language: 'zh' | 'en') {
   expect(
     await page
       .getByRole('region', {
-        name: language === 'zh' ? '最近写的' : 'Recent writing',
+        name:
+          language === 'zh'
+            ? '文章（含读后感与建造日志）'
+            : 'Writing (Essays, Notes & Build Logs)',
       })
       .getByRole('article')
       .getByRole('link')
@@ -147,7 +152,7 @@ async function expectRootPage(page: Page, language: 'zh' | 'en') {
   await expect(
     page.evaluate(
       () =>
-        document.documentElement.scrollWidth ===
+        document.documentElement.scrollWidth <=
         document.documentElement.clientWidth,
     ),
   ).resolves.toBe(true)
@@ -183,7 +188,7 @@ async function expectSharePage(
   await expect(
     page.evaluate(
       () =>
-        document.documentElement.scrollWidth ===
+        document.documentElement.scrollWidth <=
         document.documentElement.clientWidth,
     ),
   ).resolves.toBe(true)
@@ -417,7 +422,7 @@ for (const [id, path] of [
         page.getByRole('button', { name: 'EN', exact: true }),
       ).toHaveCount(0)
       await expect(
-        page.getByRole('button', { name: '中', exact: true }),
+        page.getByRole('button', { name: '中文', exact: true }),
       ).toHaveCount(0)
       for (const text of [
         ...missingNotices,
@@ -432,7 +437,7 @@ for (const [id, path] of [
       expect(
         await page.evaluate(
           () =>
-            document.documentElement.scrollWidth ===
+            document.documentElement.scrollWidth <=
             document.documentElement.clientWidth,
         ),
       ).toBe(true)

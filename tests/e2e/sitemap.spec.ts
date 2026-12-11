@@ -11,7 +11,8 @@ const both = (path: string) => [
 ]
 // Independent expectation: every member with its exact alternates, in order.
 const expected: Record<string, { hreflang: string; href: string }[]> = {}
-for (const path of ['', '/writing', '/projects', '/bookshelf'])
+// D-194: /about joined the static pages.
+for (const path of ['', '/writing', '/projects', '/bookshelf', '/about'])
   for (const language of ['zh', 'en'])
     expected[`${origin}/${language}${path}`] = both(path)
 expected[`${origin}/zh/writing/boundary-example`] = both(

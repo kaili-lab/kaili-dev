@@ -24,6 +24,7 @@ type Seed = {
   slug: string
   category: string
   tags: string[]
+  project?: string
   zh?: SeedText & { publishedAt: string }
   en?: SeedText & { publishedAt: string }
   drafts?: { zh?: SeedText; en?: SeedText }
@@ -34,6 +35,7 @@ const seeds: Seed[] = [
     slug: 'boundary-example',
     category: 'engineering',
     tags: ['typescript'],
+    project: 'kaili-v2',
     zh: {
       title: '把边界写清楚',
       summary: '所有权、边界和事务结束的位置，决定了服务是否容易理解。',
@@ -64,6 +66,7 @@ const seeds: Seed[] = [
     slug: 'zh-only-example',
     category: 'engineering',
     tags: ['typescript'],
+    project: 'kaili-v2',
     zh: {
       title: '只有中文的文章',
       summary: '这篇文章还没有英文版本。',
@@ -95,6 +98,7 @@ type ArticleRow = {
   slug: string | null
   category: string | null
   tags_json: string
+  project_id: string | null
   idea_ids_json: string
   saved_at: string
   last_language: string | null
@@ -114,6 +118,7 @@ type LanguageRow = {
   published_images_json: string
   published_category: string | null
   published_tags_json: string
+  published_project_id: string | null
   published_at: string | null
   published_updated_at: string | null
   withdrawn_at: string | null
@@ -129,6 +134,7 @@ type SeedVersion = {
     updatedAt: string
     category: string
     tags: string[]
+    project?: string
   }
 }
 
@@ -169,6 +175,9 @@ function rowVersion(row: LanguageRow): LanguageVersion {
           updatedAt: row.published_updated_at,
           category: row.published_category,
           tags: parseList(row.published_tags_json),
+          ...(row.published_project_id
+            ? { project: row.published_project_id }
+            : {}),
           ...(row.withdrawn_at ? { withdrawnAt: row.withdrawn_at } : {}),
         }
   return { ...(draft ? { draft } : {}), ...(published ? { published } : {}) }
@@ -184,6 +193,7 @@ function toStoredArticle(
     ...(row.slug === null ? {} : { slug: row.slug }),
     ...(row.category === null ? {} : { category: row.category }),
     tags,
+    ...(row.project_id ? { project: row.project_id } : {}),
     zh: rowVersion(byLanguage.get('zh') ?? emptyLanguageRow(row.id, 'zh')),
     en: rowVersion(byLanguage.get('en') ?? emptyLanguageRow(row.id, 'en')),
   }
@@ -213,6 +223,7 @@ function emptyLanguageRow(articleId: string, language: Language): LanguageRow {
     published_images_json: '[]',
     published_category: null,
     published_tags_json: '[]',
+    published_project_id: null,
     published_at: null,
     published_updated_at: null,
     withdrawn_at: null,
@@ -239,6 +250,7 @@ function seedVersion(seed: Seed, language: Language): SeedVersion {
       updatedAt: at,
       category: seed.category,
       tags: [...seed.tags],
+      ...(seed.project ? { project: seed.project } : {}),
     },
   }
 }
@@ -253,6 +265,7 @@ function seedRecord(seed: Seed): StoredArticle {
       slug: seed.slug,
       category: seed.category,
       tags: [...seed.tags],
+      ...(seed.project ? { project: seed.project } : {}),
       zh: seedVersion(seed, 'zh'),
       en: seedVersion(seed, 'en'),
     },
@@ -274,8 +287,8 @@ function articleStatements(
       ? database
           .prepare(
             `INSERT INTO articles
-             (id, slug, category, tags_json, idea_ids_json, saved_at, last_language, revision, write_token)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+             (id, slug, category, tags_json, project_id, idea_ids_json, saved_at, last_language, revision, write_token)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
              ON CONFLICT(id) DO NOTHING`,
           )
           .bind(
@@ -283,6 +296,7 @@ function articleStatements(
             article.slug ?? null,
             article.category ?? null,
             JSON.stringify(article.tags),
+            article.project ?? null,
             JSON.stringify(record.ideaIds),
             record.savedAt,
             record.lastLanguage ?? null,
@@ -291,7 +305,7 @@ function articleStatements(
       : database
           .prepare(
             `UPDATE articles
-             SET slug = ?, category = ?, tags_json = ?, idea_ids_json = ?,
+             SET slug = ?, category = ?, tags_json = ?, project_id = ?, idea_ids_json = ?,
                  saved_at = ?, last_language = ?, revision = revision + 1,
                  write_token = ?
              WHERE id = ? AND revision = ?`,
@@ -300,6 +314,7 @@ function articleStatements(
             article.slug ?? null,
             article.category ?? null,
             JSON.stringify(article.tags),
+            article.project ?? null,
             JSON.stringify(record.ideaIds),
             record.savedAt,
             record.lastLanguage ?? null,
@@ -330,9 +345,9 @@ function articleStatements(
           `INSERT INTO article_languages
            (article_id, language, draft_title, draft_summary, draft_body, draft_images_json,
             published_title, published_summary, published_body, published_images_json,
-            published_category, published_tags_json, published_at, published_updated_at,
-            withdrawn_at)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            published_category, published_tags_json, published_project_id, published_at,
+            published_updated_at, withdrawn_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
            WHERE ${ownsWrite}`,
         )
         .bind(
@@ -348,6 +363,7 @@ function articleStatements(
           JSON.stringify(version.published?.images ?? []),
           version.published?.category ?? null,
           JSON.stringify(version.published?.tags ?? []),
+          version.published?.project ?? null,
           version.published?.publishedAt ?? null,
           version.published?.updatedAt ?? null,
           version.published?.withdrawnAt ?? null,
@@ -523,7 +539,8 @@ export async function publishedPosts(
     .prepare(
       `SELECT a.slug, al.language, al.published_title, al.published_summary,
               al.published_body, al.published_at, al.published_updated_at,
-              al.published_images_json, al.published_category, al.published_tags_json
+              al.published_images_json, al.published_category, al.published_tags_json,
+              al.published_project_id
        FROM articles a JOIN article_languages al ON al.article_id = a.id
        WHERE a.slug IS NOT NULL AND al.published_title IS NOT NULL
          AND al.published_summary IS NOT NULL AND al.published_body IS NOT NULL
@@ -542,6 +559,7 @@ export async function publishedPosts(
       published_images_json: string
       published_category: string
       published_tags_json: string
+      published_project_id: string | null
     }>()
   const posts = new Map<string, PublicPost>()
   for (const row of result.results) {
@@ -559,6 +577,9 @@ export async function publishedPosts(
       updatedAt: row.published_updated_at,
       category: row.published_category,
       tags: parseList(row.published_tags_json),
+      ...(row.published_project_id
+        ? { project: row.published_project_id }
+        : {}),
     }
     const language = row.language as Language
     post[language] = version

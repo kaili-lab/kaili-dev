@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// D-152: the @font-face list must not block first paint, and project
-// thumbnails must stay small and lazy.
+// D-152: the @font-face list must not block first paint.
 test.describe('T3.5 first-screen weight', () => {
   for (const language of ['zh', 'en']) {
     test(`/${language} keeps fonts off the critical path`, async ({
@@ -33,62 +32,8 @@ test.describe('T3.5 first-screen weight', () => {
         100,
       )
 
-      const thumbs = page.locator('.k2-thumb img')
-      expect(await thumbs.count()).toBeGreaterThan(0)
-      for (const image of await thumbs.all()) {
-        // Lazy, but only ~10 KB each at 280px (D-157).
-        await expect(image).toHaveAttribute('loading', 'lazy')
-        const src = await image.getAttribute('src')
-        expect(src).toMatch(/^\/images\/thumbs\/.+\.jpg$/)
-        await expect(image).toHaveAttribute('sizes', '138px')
-        // The browser must have picked the 280px file for the 92px slot.
-        await image.scrollIntoViewIfNeeded()
-        await expect
-          .poll(() =>
-            image.evaluate((element: HTMLImageElement) => element.currentSrc),
-          )
-          .not.toBe('')
-        const current = await image.evaluate(
-          (element: HTMLImageElement) => element.currentSrc,
-        )
-        expect(current).toMatch(/-280\.jpg$/)
-        const body = await request.get(src!)
-        expect((await body.body()).length).toBeLessThan(80_000)
-        const small = await request.get(current)
-        expect((await small.body()).length).toBeLessThan(20_000)
-      }
+      // D-190: the public pages show no project screenshots any more.
+      await expect(page.locator('main img')).toHaveCount(0)
     })
   }
-
-  test('home thumbnails in the first screen load without scrolling', async ({
-    page,
-  }) => {
-    // D-157 accepts empty boxes at first paint; they must still fill in on
-    // their own at 1440×1000, where they sit inside the first screen.
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.goto('/zh')
-    const thumbs = page.locator('.k2-thumb img')
-    await expect(thumbs).toHaveCount(3)
-    for (const image of await thumbs.all()) {
-      const box = await image.boundingBox()
-      expect(box!.y + box!.height).toBeLessThanOrEqual(1000)
-      await expect
-        .poll(() =>
-          image.evaluate(
-            (element: HTMLImageElement) =>
-              element.complete && element.naturalWidth > 0,
-          ),
-        )
-        .toBe(true)
-    }
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  })
-
-  test('Projects page thumbnails load lazily', async ({ page }) => {
-    await page.goto('/zh/projects')
-    const thumbs = page.locator('.k2-thumb img')
-    expect(await thumbs.count()).toBeGreaterThan(0)
-    for (const image of await thumbs.all())
-      await expect(image).toHaveAttribute('loading', 'lazy')
-  })
 })

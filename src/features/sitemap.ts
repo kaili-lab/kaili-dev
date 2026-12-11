@@ -8,7 +8,7 @@ export const SITE_ORIGIN = 'https://kaili.dev'
 
 const languages: Language[] = ['zh', 'en']
 const hreflang: Record<Language, string> = { zh: 'zh-CN', en: 'en' }
-const staticPaths = ['', '/writing', '/projects', '/bookshelf']
+const staticPaths = ['', '/writing', '/projects', '/bookshelf', '/about']
 
 export type SitemapEntry = {
   loc: string

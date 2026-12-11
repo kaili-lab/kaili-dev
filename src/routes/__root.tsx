@@ -9,6 +9,7 @@ import appCss from '../styles.css?url'
 import fontsCss from '../styles/fonts.css?url'
 import { paletteBootstrap } from '#/lib/palette-store'
 import { themeBootstrap } from '#/lib/theme-store'
+import { siteThemeBootstrap } from '#/lib/site-theme-store'
 import { PublicNotFound } from '#/components/public-site'
 
 export const Route = createRootRoute({
@@ -49,8 +50,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html: import.meta.env.DEV
-              ? `${themeBootstrap};${paletteBootstrap}`
-              : themeBootstrap,
+              ? `${themeBootstrap};${siteThemeBootstrap};${paletteBootstrap}`
+              : `${themeBootstrap};${siteThemeBootstrap}`,
           }}
         />
         <link rel="stylesheet" href={appCss} />

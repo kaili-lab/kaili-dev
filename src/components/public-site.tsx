@@ -1,35 +1,15 @@
 import type { ReactNode } from 'react'
 
 import { useRouterState } from '@tanstack/react-router'
-import { K2Footer, K2Header, K2Link, K2PageHeading } from '#/components/k2'
+import {
+  SiteHeader,
+  SiteLink,
+  SitePageHead,
+  SiteShell,
+} from '#/components/site'
 import type { Language } from '#/features/routing'
 
-function socialLinks(language: Language) {
-  return [
-    {
-      label: language === 'zh' ? '邮件' : 'Email',
-      href: 'mailto:hello@kaili.dev',
-    },
-    { label: 'GitHub', href: 'https://github.com/kaili-lab' },
-    { label: 'X', href: 'https://x.com/kaili_dev' },
-    {
-      label: 'LinkedIn',
-      href: 'https://www.linkedin.com/in/kai-li-696024230/',
-    },
-  ]
-}
-
-export function PublicSocialLinks({ language }: { language: Language }) {
-  return (
-    <div className="site-social-links">
-      {socialLinks(language).map((link) => (
-        <a key={link.label} href={link.href}>
-          {link.label}
-        </a>
-      ))}
-    </div>
-  )
-}
+export type PublicPage = 'projects' | 'bookshelf' | 'about'
 
 export function PublicLayout({
   language,
@@ -41,56 +21,65 @@ export function PublicLayout({
   language: Language
   children: ReactNode
   article?: { slug: string; alternatePublished: boolean }
-  page?: 'projects' | 'bookshelf'
+  page?: PublicPage
   notFound?: boolean
 }) {
   const location = useRouterState({
     select: (state) => state.location,
   })
   const currentPage = location.pathname
-  const languageHref = (next: Language) => {
-    if (notFound) return `/${next}`
+  const other: Language = language === 'zh' ? 'en' : 'zh'
+  const languageHref = (() => {
+    if (notFound) return `/${other}`
     if (article) {
       return article.alternatePublished
-        ? `/${next}/writing/${article.slug}`
-        : `/${next}/writing`
+        ? `/${other}/writing/${article.slug}`
+        : `/${other}/writing`
     }
     if (currentPage.endsWith('/writing')) {
-      return `/${next}/writing${location.searchStr}`
+      return `/${other}/writing${location.searchStr}`
     }
-    return `/${next}${page ? `/${page}` : ''}`
-  }
+    return `/${other}${page ? `/${page}` : ''}`
+  })()
 
-  function chooseLanguage(next: Language) {
-    document.cookie = `kaili-language=${next}; Path=/; Max-Age=31536000; SameSite=Lax`
+  function chooseLanguage() {
+    document.cookie = `kaili-language=${other}; Path=/; Max-Age=31536000; SameSite=Lax`
     if (article && !article.alternatePublished) {
-      sessionStorage.setItem('kaili-language-notice', next)
+      sessionStorage.setItem('kaili-language-notice', other)
     }
   }
 
+  const zh = language === 'zh'
   return (
-    <div className="public-site" lang={language === 'zh' ? 'zh-CN' : 'en'}>
-      <K2Header
-        language={language}
-        homeHref={`/${language}`}
-        navigation={[
-          {
-            label: language === 'zh' ? '写作' : 'Writing',
-            href: `/${language}/writing`,
-            current: currentPage.startsWith(`/${language}/writing`),
-          },
-          {
-            label: language === 'zh' ? '书架' : 'Bookshelf',
-            href: `/${language}/bookshelf`,
-            current: page === 'bookshelf',
-          },
-        ]}
-        languageLinks={{ zh: languageHref('zh'), en: languageHref('en') }}
-        onLanguageChange={notFound ? undefined : chooseLanguage}
-      />
-      <main className="k2-wrap">{children}</main>
-      <K2Footer links={socialLinks(language)} />
-    </div>
+    <SiteShell
+      language={language}
+      header={
+        <SiteHeader
+          language={language}
+          navigation={[
+            {
+              label: zh ? '文章' : 'Writing',
+              href: `/${language}/writing`,
+              current: currentPage.startsWith(`/${language}/writing`),
+            },
+            {
+              label: zh ? '作品' : 'Projects',
+              href: `/${language}/projects`,
+              current: page === 'projects',
+            },
+            {
+              label: zh ? '关于' : 'About',
+              href: `/${language}/about`,
+              current: page === 'about',
+            },
+          ]}
+          languageHref={languageHref}
+          onLanguageChange={notFound ? undefined : chooseLanguage}
+        />
+      }
+    >
+      {children}
+    </SiteShell>
   )
 }
 
@@ -101,7 +90,7 @@ export function PublicPageHeading({
   title: string
   introduction?: string
 }) {
-  return <K2PageHeading title={title} introduction={introduction} />
+  return <SitePageHead title={title} lead={introduction} />
 }
 
 export function PublicNotFound() {
@@ -112,17 +101,21 @@ export function PublicNotFound() {
     pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'zh'
   return (
     <PublicLayout language={language} notFound>
-      <PublicPageHeading
-        title={language === 'zh' ? '404 · 页面不存在' : '404 · Page not found'}
-      />
-      <p className="site-not-found">
-        {language === 'zh'
-          ? '这个地址没有可公开访问的页面。'
-          : 'There is no public page at this address.'}{' '}
-        <K2Link href={`/${language}`}>
-          {language === 'zh' ? '返回首页 →' : 'Back to home →'}
-        </K2Link>
-      </p>
+      <div className="site-narrow">
+        <PublicPageHeading
+          title={
+            language === 'zh' ? '404 · 页面不存在' : '404 · Page not found'
+          }
+        />
+        <p className="site-not-found">
+          {language === 'zh'
+            ? '这个地址没有可公开访问的页面。'
+            : 'There is no public page at this address.'}{' '}
+          <SiteLink className="site-link-btn" href={`/${language}`}>
+            {language === 'zh' ? '返回首页 →' : 'Back to home →'}
+          </SiteLink>
+        </p>
+      </div>
     </PublicLayout>
   )
 }

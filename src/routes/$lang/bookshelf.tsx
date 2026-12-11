@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { K2BookGroup, K2BookItem } from '#/components/k2'
+import { SiteLink } from '#/components/site'
 import { PublicLayout, PublicPageHeading } from '#/components/public-site'
 import { loadPublishedPosts } from '#/features/posts.functions'
 import type { Language } from '#/features/routing'
@@ -19,7 +19,8 @@ export const Route = createFileRoute('/$lang/bookshelf')({
   head: ({ params }) => ({
     meta: [
       {
-        title: params.lang === 'zh' ? '书架 — Kai Li' : 'Bookshelf — Kai Li',
+        title:
+          params.lang === 'zh' ? '完整书架 — Kai Li' : 'Bookshelf — Kai Li',
       },
     ],
     links: [
@@ -53,43 +54,82 @@ function BookshelfPage() {
     }),
   )
 
+  const zh = language === 'zh'
   return (
     <PublicLayout language={language} page="bookshelf">
-      <PublicPageHeading title={language === 'zh' ? '书架' : 'Bookshelf'} />
-      {groups.map((group) => (
-        <K2BookGroup
-          key={group.reading ? 'reading' : group.title}
-          title={
-            group.reading
-              ? language === 'zh'
-                ? '在读'
-                : 'Reading now'
-              : group.title
+      <div className="site-narrow">
+        <PublicPageHeading
+          title={zh ? '完整书架' : 'Bookshelf'}
+          introduction={
+            zh
+              ? '首页书脊只摆最近读过的几本，这里按年份保留完整书单与一句话笔记。'
+              : 'The homepage keeps a compact shelf of recent spines; this archive tracks every book and short note by year.'
           }
-          count={group.books.length}
-          reading={group.reading}
-          language={language}
-        >
-          {group.books.map((book) => (
-            <K2BookItem
-              key={`${book.title}:${book.author}`}
-              mode="detail"
-              title={book.title}
-              author={book.author}
-              status={book.status}
-              active={book.reading}
-              finished={book.finished}
-              note={book.note}
-              language={language}
-              article={
-                book.articleSlug
+        />
+        {groups.map((group) =>
+          group.reading ? (
+            group.books.map((book) => (
+              <section
+                key={`${book.title}:${book.author}`}
+                className="site-mod site-reading-card"
+              >
+                <div className="site-mod-head">
+                  <h2>{zh ? '案头在读' : 'Currently Reading'}</h2>
+                  <span>{book.status}</span>
+                </div>
+                <div className="site-mod-body">
+                  <div className="site-reader-title">{book.title}</div>
+                  <div className="site-reader-author">{book.author}</div>
+                  {book.note ? (
+                    <p className="site-reader-note">{book.note}</p>
+                  ) : null}
+                </div>
+              </section>
+            ))
+          ) : (
+            <section key={group.title} aria-label={group.title}>
+              <h2 className="site-year-head">
+                {group.title}
+                <span>
+                  {zh
+                    ? `${group.books.length} 本`
+                    : `${group.books.length} ${group.books.length === 1 ? 'book' : 'books'}`}
+                </span>
+              </h2>
+              {group.books.map((book) => {
+                const article = book.articleSlug
                   ? publishedArticles.get(book.articleSlug)
                   : undefined
-              }
-            />
-          ))}
-        </K2BookGroup>
-      ))}
+                return (
+                  <div
+                    key={`${book.title}:${book.author}`}
+                    className="site-book-row"
+                  >
+                    <div className="site-book-top">
+                      <strong>{book.title}</strong>
+                      {book.finished ? (
+                        <time dateTime={book.finished}>
+                          {book.finished.replace('-', '.')}
+                        </time>
+                      ) : null}
+                    </div>
+                    <div className="site-book-author">{book.author}</div>
+                    {book.note ? (
+                      <p className="site-book-note">{book.note}</p>
+                    ) : null}
+                    {article ? (
+                      <SiteLink className="site-link-btn" href={article.href}>
+                        {zh ? '写过：' : 'Wrote: '}
+                        {article.title} →
+                      </SiteLink>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </section>
+          ),
+        )}
+      </div>
     </PublicLayout>
   )
 }

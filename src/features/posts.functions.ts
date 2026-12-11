@@ -11,6 +11,7 @@ import { writingListView } from '#/features/writing-list'
 import { renderMarkdown } from '#/features/markdown'
 import { getPost, publishedPosts } from '#/server/data/posts'
 import { listTaxonomy } from '#/server/data/taxonomy'
+import { listProjects } from '#/server/data/site'
 import { runtimeDatabase } from '#/server/data/db'
 import { categoryLabel, tagLabel } from '#/features/taxonomy.server'
 
@@ -32,10 +33,11 @@ export const loadPublishedPost = createServerFn({ method: 'GET' })
   .validator(requireArticleRequest)
   .handler(async ({ data }) => {
     const database = await runtimeDatabase()
-    const [post, categories, tags] = await Promise.all([
+    const [post, categories, tags, projects] = await Promise.all([
       getPost(database, data.slug),
       listTaxonomy(database, 'categories'),
       listTaxonomy(database, 'tags'),
+      listProjects(database),
     ])
     const version = post?.[data.language]
     if (!post || !version) return null
@@ -57,6 +59,19 @@ export const loadPublishedPost = createServerFn({ method: 'GET' })
       version,
       alternatePublished: Boolean(post[data.language === 'zh' ? 'en' : 'zh']),
       rendered,
+      // D-195: the project recorded when this language was published.
+      project: (() => {
+        const record = projects.find((item) => item.id === version.project)
+        if (!record) return undefined
+        const text = record[data.language]
+        return {
+          name: text.name,
+          why: text.why,
+          kind: record.kind,
+          status: text.status,
+          url: record.url,
+        }
+      })(),
       tags: version.tags.map((tag) => ({
         slug: tag,
         label: tagLabel(tags, tag, data.language),
@@ -82,16 +97,25 @@ export const loadWritingList = createServerFn({ method: 'GET' })
   .validator(requireWritingListRequest)
   .handler(async ({ data }) => {
     const database = await runtimeDatabase()
-    const [posts, categories, tags] = await Promise.all([
+    const [posts, categories, tags, projects] = await Promise.all([
       publishedPosts(database),
       listTaxonomy(database, 'categories'),
       listTaxonomy(database, 'tags'),
+      listProjects(database),
     ])
     return writingListView(
       posts,
       data.language,
-      { category: data.category, tag: data.tag },
-      { categories, tags },
+      { category: data.category, tag: data.tag, project: data.project },
+      {
+        categories,
+        tags,
+        projects: projects.map((project) => ({
+          slug: project.id,
+          zh: project.zh.name,
+          en: project.en.name,
+        })),
+      },
       (slug) => categoryLabel(categories, slug, data.language),
     )
   })

@@ -37,6 +37,8 @@ describe('T6.1 sitemap entries', () => {
       '/en/projects',
       '/zh/bookshelf',
       '/en/bookshelf',
+      '/zh/about',
+      '/en/about',
       '/zh/writing/both',
       '/en/writing/both',
       '/zh/writing/zh-only',
