@@ -258,7 +258,7 @@ export async function putSiteText(
   await database.batch(blockStatements(database, value, now))
 }
 
-/** The rows drizzle/0011 inserts; tests keep the three copies equal. */
+/** The rows drizzle/0011 + 0012 produce; tests keep the three copies equal. */
 export const siteSeed = {
   projects: seed.projects.map((project) => ({
     ...project,

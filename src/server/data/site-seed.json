@@ -1,5 +1,5 @@
 {
-  "_comment": "D-195: first contents of the admin-edited site tables. drizzle/0011 and scripts/seed-local-d1.sql insert exactly this (tests/site-seed.test.mjs).",
+  "_comment": "D-195: first contents of the admin-edited site tables. drizzle/0011 + 0012 and scripts/seed-local-d1.sql produce exactly this (tests/site-seed.test.mjs).",
   "projects": [
     {
       "id": "local-agent",
@@ -167,7 +167,7 @@
         },
         {
           "label": "远程协作",
-          "value": "习惯异步文档驱动，关注海外远程 Fintech / AI-native / DevTools / B2B SaaS 机会"
+          "value": "习惯异步文档驱动的远程协作，长期关注 Fintech、AI 工具链与 B2B SaaS 的工程实践"
         }
       ]
     },
@@ -189,7 +189,7 @@
         },
         {
           "label": "Remote work",
-          "value": "Async and document-driven; interested in remote Fintech / AI-native / DevTools / B2B SaaS roles"
+          "value": "Async and document-driven; interested in engineering practices across Fintech, AI tooling, and B2B SaaS"
         }
       ]
     }

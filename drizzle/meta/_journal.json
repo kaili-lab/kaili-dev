@@ -85,6 +85,13 @@
       "when": 1793053986000,
       "tag": "0011_site_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1793053987000,
+      "tag": "0012_about_remote_card",
+      "breakpoints": true
     }
   ]
 }
