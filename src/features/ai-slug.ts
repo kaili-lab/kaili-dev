@@ -1,4 +1,4 @@
-import { SLUG } from '#/features/article-versions'
+import { RESERVED_SLUGS, SLUG } from '#/features/article-versions'
 import type { ChatMessage } from '#/features/ai-openai.server'
 
 export function slugPrompt({
@@ -41,7 +41,13 @@ export function parseSlugCandidates(
     for (const value of parsed.slugs) {
       if (typeof value !== 'string') continue
       const slug = value.trim()
-      if (!SLUG.test(slug) || takenSlugs.has(slug) || seen.has(slug)) continue
+      if (
+        !SLUG.test(slug) ||
+        RESERVED_SLUGS.has(slug) ||
+        takenSlugs.has(slug) ||
+        seen.has(slug)
+      )
+        continue
       candidates.push(slug)
       seen.add(slug)
       if (candidates.length === 3) break

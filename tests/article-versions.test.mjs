@@ -12,6 +12,7 @@ import {
   versionState,
   withdrawArticle,
 } from '../src/features/article-versions.ts'
+import { reservedSlugs } from './fixtures/reserved-slugs.mjs'
 
 // T5.2: one test per T5.1 case (docs/product/article-state-cases.md). The
 // 64-row main table is read from the document itself so the table is the
@@ -264,6 +265,23 @@ describe.each(['zh', 'en'])('T5.1 validation failures (%s)', (L) => {
       'title-required',
     ),
   )
+  it.each(reservedSlugs)('T51-V18 save with reserved slug %j', (slug) =>
+    rejects('save', fresh(), L, { slug }, 'slug-reserved'),
+  )
+  it.each(reservedSlugs)('T51-V19 publish with reserved slug %j', (slug) =>
+    rejects('publish', fresh(), L, { slug }, 'slug-reserved'),
+  )
+  it.each(['save', 'publish'])(
+    'T51-V20 %s of an unpublished draft that already holds a reserved slug',
+    (operation) =>
+      rejects(
+        operation,
+        { ...article('D', 'D'), slug: 'feed' },
+        L,
+        { slug: 'feed' },
+        'slug-reserved',
+      ),
+  )
 })
 
 describe.each(['zh', 'en'])('T5.1 cases that must pass (%s)', (L) => {
@@ -345,6 +363,21 @@ describe.each(['zh', 'en'])('T5.1 cases that must pass (%s)', (L) => {
     expect(versionState(next, L)).toBe('published')
     expect(next[L].published.tags).toEqual([])
   })
+  it.each(['search-in-d1', 'rss-feed', 'new-tag', 'tagged'])(
+    'T51-A11 slug %j only contains a reserved word',
+    (slug) => {
+      expect(ok('save', at(['N', 'N']), { slug }).slug).toBe(slug)
+      expect(ok('publish', at(['D', 'N']), { slug }).slug).toBe(slug)
+    },
+  )
+  it.each([undefined, 'feed'])(
+    'T51-A12 a published article keeps its reserved slug (submitted %j)',
+    (slug) => {
+      const before = { ...at(['N', 'P']), slug: 'feed' }
+      expect(ok('save', before, { slug }).slug).toBe('feed')
+      expect(ok('publish', before, { slug }).slug).toBe('feed')
+    },
+  )
 })
 
 describe.each(['zh', 'en'])(
