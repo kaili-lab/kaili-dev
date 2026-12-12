@@ -51,6 +51,7 @@
 | T8.8 模型类型单选与按类型试调用（D-188） | Claude 规格 / Sonnet 执行 / Claude 验收 | 代码完成并提交：迁移 `0010`（`capabilities_json` 折算为单值 `capability`）；适配层加 `/embeddings`、`/images/generations`；调用器抽出通用 `invokeModel`；试调用按类型分派，画图为「试生成」；新增或改成向量的模型自动试调用；随后按 D-189 去掉画图模型的试调用。check 576/576、build、dry-run、后台 Playwright 69/69。远端迁移 `0010` 随推送 `main` 自动执行 |
 | T9.1 公开站 v2 三主题改版（D-190） | Claude 执行 | 代码完成，未提交：首页 / 文章列表 / 文章页 / 作品 / 书架 / 新增 `/about`、三主题与首绘前切换、四个新字体、design.md §10 与 `audit-tokens` 三主题核对。门禁结果见本轮 notes。**待 Kai Li：**① 审核「需要先定的事」中 D-190 相关各项；② 校对 `site-content.json` 中取自原型的信条、About 与作品类型文字；③ 2026-12-11 已补三主题深色（D-191），视觉截图对照测试已移除（D-192）；④ 待答问题汇总在 `docs/notes/2026-12-11-T9.1-决策文件-v1.html`（含原型动效是否覆盖 D-129） | | 代码完成，未提交：首页 / 文章列表 / 文章页 / 作品 / 书架 / 新增 `/about`、三主题与首绘前切换、四个新字体、design.md §10 与 `audit-tokens` 三主题核对；深色（D-191）；移除视觉截图测试（D-192）；2026-12-11 按决策文件 v1 的回答完成 D-194（颜色调深、5 处动效、`/about` 进网站地图、分类篇数）。门禁结果见本轮 notes。**待 Kai Li：**校对作品与站点文字（现在在后台「作品」「站点文字」里改）；补 3 个占位作品的网址和源代码地址。按 D-150 需另一家模型审查后才算完成 |
 | T9.2 文章↔作品关联、作品与站点文字进后台（D-195） | Claude 执行 | 代码完成，未提交：迁移 `0011_site_projects`（作品表、站点文字表、文章所属作品与发布快照）、后台「作品」「站点文字」两页与文章编辑器「所属作品」、公开站建造日志入口 / 文章末「所属作品」/ `?project=` 筛选。验收（机器）：`tests/article-versions.test.mjs` T51-E13～E16、`tests/site-seed.test.mjs`、`tests/site-content.test.mjs`、`tests/admin-e2e/site.spec.ts`、`tests/e2e/project-links.spec.ts`。生产库需在部署时跑迁移（CI）。按 D-150 需另一家模型审查后才算完成 |
+| T9.3 文章 slug 保留词（D-198） | Claude 执行 / Claude Sonnet 审查 | 代码完成，待合并：13 个保留词，手动保存 / 发布与 AI 候选共用 `RESERVED_SLUGS`；用例 T51-V18 ~ V20、A11、A12 |
 
 规则：
 

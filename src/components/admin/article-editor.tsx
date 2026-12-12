@@ -51,6 +51,7 @@ const errorText: Record<CommitError, string> = {
   'slug-required': '缺少 slug',
   'slug-format':
     'slug 只能用小写字母、数字和连字符（1–80 个字符，不以连字符开头或结尾）',
+  'slug-reserved': '这个 slug 是保留词，请换一个',
   'slug-taken': 'slug 已被其他文章使用',
   'slug-locked': '已发布后 slug 不能修改',
   'category-unknown': '分类不存在，请重新选择',
@@ -67,6 +68,7 @@ const errorField: Record<CommitError, string> = {
   'body-required': 'body',
   'slug-required': 'slug',
   'slug-format': 'slug',
+  'slug-reserved': 'slug',
   'slug-taken': 'slug',
   'slug-locked': 'slug',
   'category-unknown': 'category',

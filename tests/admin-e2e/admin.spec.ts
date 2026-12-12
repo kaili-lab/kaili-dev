@@ -554,6 +554,29 @@ for (const language of ['zh', 'en'] as const) {
   })
 }
 
+test('D-198: a reserved slug is refused at the slug field and nothing is saved', async ({
+  page,
+}) => {
+  await open(page, '/admin/posts/new')
+  await page.getByLabel('标题').fill('保留词测试')
+  await page.getByLabel('分类').selectOption('engineering')
+  await page.getByLabel('slug').fill('feed')
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(alert(page)).toHaveText('保存失败：这个 slug 是保留词，请换一个')
+  await expect(page).toHaveURL(/\/admin\/posts\/new/)
+  await expect(page.getByLabel('slug')).toBeFocused()
+  await expect(page.getByLabel('slug')).toHaveValue('feed')
+
+  const list = await page.context().newPage()
+  await open(list, '/admin/posts')
+  await expect(list.getByText('保留词测试')).toHaveCount(0)
+  await list.close()
+
+  await page.getByLabel('slug').fill('feed-notes')
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(status(page)).toHaveText(/^已保存 \d\d:\d\d$/)
+})
+
 test('T6.1: saving leaves the sitemap alone; first publish adds one page; republish moves lastmod', async ({
   page,
   request,

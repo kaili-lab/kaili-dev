@@ -59,6 +59,7 @@ export type ValidationError =
   | 'body-required'
   | 'slug-required'
   | 'slug-format'
+  | 'slug-reserved'
   | 'slug-taken'
   | 'slug-locked'
 
@@ -73,6 +74,27 @@ export type Result =
   { ok: true; article: Article } | { ok: false; errors: ValidationError[] }
 
 export const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/
+
+/**
+ * D-198: names a later page under `/{lang}/writing/` could take. Such a page
+ * would hide the article, and a published slug cannot be changed (D-155 ⑥).
+ * Whole-slug match only. Not part of SLUG, which project ids also use.
+ */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  'archive',
+  'archives',
+  'atom',
+  'categories',
+  'category',
+  'feed',
+  'page',
+  'preview',
+  'rss',
+  'search',
+  'series',
+  'tag',
+  'tags',
+])
 
 // D-156 ⑤: Unicode white space (String#trim) plus zero-width characters.
 const ZERO_WIDTH = /[\u200b-\u200d\u2060\ufeff]/g
@@ -161,6 +183,7 @@ function slugErrors(
       : []
   if (unfilled(input.slug)) return required ? ['slug-required'] : []
   if (!SLUG.test(input.slug!)) return ['slug-format']
+  if (RESERVED_SLUGS.has(input.slug!)) return ['slug-reserved']
   if (input.slug !== article.slug && context.takenSlugs.has(input.slug!))
     return ['slug-taken']
   return []

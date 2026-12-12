@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { parseSlugCandidates, slugPrompt } from '../src/features/ai-slug.ts'
+import { reservedSlugs } from './fixtures/reserved-slugs.mjs'
 
 describe('T8.5 slug candidates', () => {
   it('sends only the current title and summary in the requested prompt', () => {
@@ -57,6 +58,24 @@ describe('T8.5 slug candidates', () => {
         new Set(['taken-slug']),
       ),
     ).toEqual(['valid-slug', 'other-slug'])
+  })
+
+  it.each(reservedSlugs)('drops the reserved candidate %j', (slug) => {
+    expect(
+      parseSlugCandidates(
+        JSON.stringify({ slugs: [slug, ` ${slug} `, 'edge-cache-notes'] }),
+        new Set(),
+      ),
+    ).toEqual(['edge-cache-notes'])
+  })
+
+  it('keeps candidates that only contain a reserved word', () => {
+    expect(
+      parseSlugCandidates(
+        '{"slugs":["search-in-d1","rss-feed","new-tag"]}',
+        new Set(),
+      ),
+    ).toEqual(['search-in-d1', 'rss-feed', 'new-tag'])
   })
 
   it('returns no more than the first three valid distinct slugs', () => {
