@@ -10,7 +10,7 @@ const tokenSource = await fs.readFile(
   'utf8',
 )
 const designSource = await fs.readFile(
-  path.join(root, 'docs/product/design.md'),
+  path.join(root, 'docs/design.md'),
   'utf8',
 )
 

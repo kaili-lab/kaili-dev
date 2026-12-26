@@ -14,7 +14,7 @@ import {
 } from '../src/features/article-versions.ts'
 import { reservedSlugs } from './fixtures/reserved-slugs.mjs'
 
-// T5.2: one test per T5.1 case (docs/product/article-state-cases.md). The
+// T5.2: one test per T5.1 case (tests/fixtures/article-state-cases.md). The
 // 64-row main table is read from the document itself so the table is the
 // contract; every other case is written out below with its ID.
 
@@ -70,7 +70,7 @@ const other = (language) => (language === 'zh' ? 'en' : 'zh')
 const clone = (value) => structuredClone(value)
 
 const rows = readFileSync(
-  new URL('../docs/product/article-state-cases.md', import.meta.url),
+  new URL('./fixtures/article-state-cases.md', import.meta.url),
   'utf8',
 )
   .split('\n')

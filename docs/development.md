@@ -1,6 +1,6 @@
 # 开发说明
 
-面向在本仓库开发的人。项目概览见根目录 [README](../README_CN.md)，需求与任务见 [docs/product/README.md](product/README.md)。
+面向在本仓库开发的人。项目概览见根目录 [README](../README_CN.md)，设计规范见 [design.md](design.md)，后台登录配置见 [github-oauth-setup.md](github-oauth-setup.md)。
 
 ## 本地运行
 
@@ -25,7 +25,7 @@ pnpm test:e2e
 pnpm test:admin
 ```
 
-`check` 包含字体字形与后备栈检查、design.md 命名色值及对比度核对、间距清单核对、路由生成、严格类型检查、ESLint、Prettier 和 Vitest。提交钩子运行同一命令，失败会阻止提交。`pnpm format` 格式化工程文件；`docs/` 不参与自动格式化。
+`check` 包含字体字形与后备栈检查、design.md 命名色值及对比度核对、路由生成、严格类型检查、ESLint、Prettier 和 Vitest。提交钩子运行同一命令，失败会阻止提交。`pnpm format` 格式化工程文件；`docs/` 不参与自动格式化。
 
 `pnpm preview` 用本地 Worker 运行生产构建。`pnpm test:e2e` 同样启动生产预览（4173 端口），运行前先执行 `pnpm build`；`pnpm test:admin` 针对开发服务器运行后台流程。`deploy --dry-run` 只验证打包，不发布。
 
@@ -38,9 +38,9 @@ pnpm test:admin
 - 以 `_` 开头的路由（`/_design`、方案对比页等）和 `/admin` 只在开发环境可用，生产构建中不可访问（D-132）。
 - Playwright 验证 1440 / 820 / 390 × 浅深模式，截图位于 `test-results/`；正式页面视觉基准另按实施计划验收。
 
-## 参照稿间距
+## 间距与响应式
 
-`node tooling/spacing-inventory.mjs` 生成 [间距清单](product/spacing-inventory.md)，`node tooling/spacing-inventory.mjs --check` 核对清单与源文件一致。使用 Vite 已提供的 PostCSS 解析器；布局间距与行高、字距分开统计。组件间距按 [spacing-proposal-v2.md](product/spacing-proposal-v2.md) 的完整映射（整档保留 18px，D-139）与 [design.md §4](product/design.md#4-版面) 执行；四项响应式字号见 design.md §3（D-140）。
+布局间距刻度见 [design.md §4](design.md#4-版面)，响应式字号见 [design.md §3](design.md#3-字体)。
 
 ## 自托管字体
 

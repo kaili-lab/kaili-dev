@@ -25,7 +25,7 @@
 `/zh`、`/en` 在 Cloudflare Workers 上服务端渲染完整 HTML，带 `hreflang`、网站地图，每篇文章的分享预览图在 Worker 内生成（Satori + resvg WASM）。字体全部自托管，中文手写字体只保留实际用到的字。
 
 **4. AI 协作开发，过程有据可查**
-一个模型执行，另一个模型只读复核；附上原始命令输出、测试场景和截图并通过复核后，任务才算完成。需求、160 条编号决策、设计规范和任务计划都在 [`docs/product/`](docs/product/README.md)。
+一个模型执行，另一个模型只读复核；附上原始命令输出、测试场景和截图并通过复核后，任务才算完成。设计规范见 [`docs/design.md`](docs/design.md)。
 
 ---
 
@@ -83,7 +83,7 @@ pnpm dev           # http://localhost:3000
 检查与构建：
 
 ```bash
-pnpm check                            # 字体、色值、间距、类型、lint、格式、单元测试
+pnpm check                            # 字体、色值、类型、lint、格式、单元测试
 pnpm build
 pnpm exec wrangler deploy --dry-run   # 只验证打包，不发布
 pnpm exec playwright install chromium

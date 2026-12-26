@@ -25,7 +25,7 @@ Each article has a shared editing copy plus a published snapshot per language. S
 `/zh` and `/en` are server-rendered on Cloudflare Workers with full HTML, `hreflang`, a sitemap, and per-article Open Graph images generated inside the Worker (Satori + resvg WASM). All fonts are self-hosted; the Chinese handwriting font is subset to the characters actually used.
 
 **4. AI-native workflow, with the paper trail**
-One model implements, a different model reviews read-only; a task is marked done only after raw command output, test scenarios, and screenshots pass review. The requirements, 160 numbered decisions, design spec, and task plan are all in [`docs/product/`](docs/product/README.md).
+One model implements, a different model reviews read-only; a task is marked done only after raw command output, test scenarios, and screenshots pass review. Design rules live in [`docs/design.md`](docs/design.md).
 
 ---
 
@@ -83,7 +83,7 @@ pnpm dev           # http://localhost:3000
 Checks and build:
 
 ```bash
-pnpm check                            # fonts, tokens, spacing, types, lint, format, unit tests
+pnpm check                            # fonts, tokens, types, lint, format, unit tests
 pnpm build
 pnpm exec wrangler deploy --dry-run   # bundle only, nothing is published
 pnpm exec playwright install chromium

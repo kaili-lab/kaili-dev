@@ -15,7 +15,7 @@
     "build": "pnpm fonts:check && vite build",
     "preview": "vite preview",
     "deploy": "pnpm run build && wrangler deploy",
-    "check": "pnpm fonts:check && node tooling/audit-tokens.mjs && node tooling/spacing-inventory.mjs --check && pnpm typecheck && pnpm lint && pnpm test",
+    "check": "pnpm fonts:check && node tooling/audit-tokens.mjs && pnpm typecheck && pnpm lint && pnpm test",
     "typecheck": "pnpm generate-routes && tsc --noEmit",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "test": "vitest run",

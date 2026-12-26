@@ -1,21 +1,18 @@
 # kaili.dev
 
-个人网站（写作 + 书架，中英双语）。TanStack Start（React 19）+ Cloudflare Workers，pnpm。`CLAUDE.md` 是指向本文件的符号链接，只改本文件（D-127）。
+个人网站（写作 + 书架，中英双语）。TanStack Start（React 19）+ Cloudflare Workers，pnpm。`CLAUDE.md` 引用本文件（`@AGENTS.md`），只改本文件。
 
 ## 文档在哪（先读这里再动手）
 
-- `docs/product/README.md`：文件分工和「当前阶段」，每个会话先读。
-- `docs/product/implementation-plan.md`：**下一步看开头的「进度」表**；每个任务的负责人和验收标准；未决事项在「需要先定的事」，规范或需求有缺口时停下来写进那一节，不要自己拍板。
-- `docs/product/design.md`：设计规范，写页面前先读；规范没覆盖的先补规范再实现（D-111）。
-- `docs/product/requirements.md` / `decisions.md` / `todo.md` / `architecture-notes.md`：需求、决策日志（只追加）、待办、技术事实。
-- `docs/kaili.dev-mocks/`：HTML 参照稿。页面迁移并通过截图对照前不得删除（D-125）。
-- `docs/notes/`：不公开的思考记录，已 gitignore；实现中暴露的问题记在这里当天的文件里（D-125）。
+- `docs/design.md`：设计规范（颜色、字体、版面、组件、公开站三主题与深色模式），写页面前先读；规范没覆盖的先补规范再实现。
+- `docs/development.md`：本地运行、检查、自托管字体与性能测量说明。
+- `docs/github-oauth-setup.md`：后台 GitHub OAuth 与密钥配置说明。
 
 ## 常用命令
 
 ```sh
 pnpm dev                          # 本地开发，端口 3000
-pnpm check                        # 字体 + 色值/对比度 + 间距清单 + 类型 + lint + Prettier + Vitest；提交钩子同一条
+pnpm check                        # 字体 + 色值/对比度 + 类型 + lint + Prettier + Vitest；提交钩子同一条
 pnpm build                        # 生产构建
 pnpm exec wrangler deploy --dry-run   # 验证打包，不发布
 pnpm test:e2e                     # Playwright，需先 pnpm build
@@ -41,9 +38,3 @@ pnpm format                       # Prettier 写入（docs/ 不参与格式化�
 - shadcn 只添加用得到的组件，再按 K2 改样式；不引入 i18n 库，界面文字用自写的带类型字典（D-126）。
 - 假数据只放在数据层后面；后台只在开发环境可进入（假登录 Kai Li），生产构建不可访问（D-132）。
 - 不被旧项目（Next.js / Vercel / 旧代码）束缚（D-009 / D-125）。
-
-## 改文档时
-
-- `decisions.md` 只追加，推翻旧决定时新增一条并标注 supersedes；每次会话结束追加日期分隔。
-- 新增行用插入操作，不替换相邻行；编辑后复读确认原行与新行都在。
-- 任务做完后更新 `implementation-plan.md` 的「进度」表和 README 的「当前阶段」。
